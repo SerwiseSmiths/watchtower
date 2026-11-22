@@ -11,6 +11,8 @@ const TEST_PHONES: Record<string, string> = {
   '1234567890': '123456',
   '9112345678': '123456',
   '7016301968': '123456',
+  '9824157811': "123456",
+
 };
 
 export type RequestOtpResult = { ok: true } | { ok: false; error: string };
