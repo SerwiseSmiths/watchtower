@@ -1,19 +1,11 @@
 /**
- * Passkey (WebAuthn) is the second login factor for prod only — local and the
- * dev deployment sign in with phone + OTP alone.
+ * Passkey (WebAuthn) second login factor — currently DISABLED in every
+ * environment (prod, dev, local): phone + OTP alone signs in.
  *
- * Both Vercel projects run as NODE_ENV/VERCEL_ENV "production", so they're told
- * apart by branch: `watchtower` builds only `production`, `watchtower-dev` only
- * `pre-prod`. Fails closed: on Vercel, anything that isn't recognisably dev
- * (including a deploy with no git ref) still requires the passkey.
- *
- * `WATCHTOWER_ENV` (production | development | local) overrides the inference.
+ * To turn it back on for a deployment, set `WATCHTOWER_REQUIRE_PASSKEY=true`
+ * in that Vercel project's env and redeploy. Enrollment / operator passkey
+ * management still work; they just aren't checked at login while this is off.
  */
 export function isPasskeyRequired(): boolean {
-  const explicit = process.env.WATCHTOWER_ENV?.trim().toLowerCase();
-  if (explicit) return explicit === 'production';
-
-  if (!process.env.VERCEL) return false; // running locally
-
-  return process.env.VERCEL_GIT_COMMIT_REF !== 'pre-prod';
+  return process.env.WATCHTOWER_REQUIRE_PASSKEY?.trim().toLowerCase() === 'true';
 }
