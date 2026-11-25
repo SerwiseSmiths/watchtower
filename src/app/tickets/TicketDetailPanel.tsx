@@ -23,6 +23,7 @@ import ReassignPopover from './ReassignPopover';
 import QuoteResponseActions from './QuoteResponseActions';
 import TicketLifecycleActions from './TicketLifecycleActions';
 import NudgeWhatsAppButton from './NudgeWhatsAppButton';
+import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
 import RecordCashPayment from './RecordCashPayment';
 import MarkWorkCompleted from './MarkWorkCompleted';
 
@@ -416,6 +417,13 @@ export default function TicketDetailPanel({
 
           {/* key resets the Sent/Failed state when stepping to another ticket */}
           <NudgeWhatsAppButton key={content.complaintId} ticket={content} />
+
+          {/* Was the job offer delivered / seen / acted on by the provider? */}
+          <NotificationEventsButton
+            variant="block"
+            scope={{ complaintId: content.complaintId }}
+            title={`Ticket ${content.id} · ${content.title}`}
+          />
 
           <div style={{ borderBottom: '2px solid #E5E5E5', paddingBottom: 15 }}>
             <div style={{ ...labelStyle, marginBottom: 6 }}>Current Stage &amp; Activity</div>

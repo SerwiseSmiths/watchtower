@@ -14,6 +14,7 @@ import {
   restoreAddressAction,
 } from './actions';
 import AddressMapModal from './AddressMapModal';
+import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
 
 type Tab = 'basic' | 'subscription' | 'wallet' | 'tickets';
 
@@ -186,6 +187,7 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
                 Send Mail
               </a>
             )}
+            <NotificationEventsButton scope={{ userId: customer.id }} title={`Pushes sent to ${name}`} />
           </div>
         </div>
 

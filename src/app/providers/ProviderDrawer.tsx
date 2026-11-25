@@ -15,6 +15,7 @@ import { CloseIcon } from '../tickets/icons';
 import { SkillIcon, SKILL_LABELS, SKILL_ORDER } from './skillIcons';
 import AddressFields from './AddressFields';
 import ProviderLedgerDrawer from './ProviderLedgerDrawer';
+import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
 
 const inputStyle: CSSProperties = {
   width: '100%',
@@ -556,6 +557,19 @@ export default function ProviderDrawer({
                         Payout
                       </button>
                     </div>
+                  </div>
+                </div>
+                <div className="col-6">
+                  <div style={fieldLabelStyle}>Job alerts</div>
+                  <div className="d-flex justify-content-between align-items-center" style={{ background: '#EFEFEF', border: '1px solid #E5E5E5', borderRadius: 6, padding: '11px' }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, color: '#7A7A7A', maxWidth: 150 }}>
+                      Did their phone receive, show and act on each push?
+                    </div>
+                    <NotificationEventsButton
+                      scope={{ userId: providerId }}
+                      title={`Pushes sent to ${providerName}`}
+                      style={{ background: 'transparent', border: '1px solid #B7B7B7', borderRadius: 6, padding: '8px 12px', fontSize: 12 }}
+                    />
                   </div>
                 </div>
               </div>

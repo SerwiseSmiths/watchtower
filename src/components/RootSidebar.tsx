@@ -27,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/device-type-groups', label: 'Device Type Groups' },
   { href: '/customers', label: 'Customers' },
   { href: '/operators', label: 'Operators' },
+  { href: '/notifications', label: 'Notifications' },
   {
     href: '/pricing',
     label: 'Pricing',
