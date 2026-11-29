@@ -20,8 +20,8 @@ export interface NexusProviderAddress {
   state?: string;
   pinCode?: string;
   country?: string;
-  latitude?: string;
-  longitude?: string;
+  latitude?: number | string;
+  longitude?: number | string;
 }
 
 export interface NexusProviderStats {

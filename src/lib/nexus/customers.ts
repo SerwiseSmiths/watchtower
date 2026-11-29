@@ -12,8 +12,9 @@ export interface NexusCustomerAddress {
   city: string | null;
   state: string | null;
   country: string;
-  latitude: string | null;
-  longitude: string | null;
+  // nexus returns numbers since 2026-11-27; older responses sent strings.
+  latitude: number | string | null;
+  longitude: number | string | null;
   directionNote: string | null;
   isDeleted: boolean;
   createdAt: string;
@@ -103,8 +104,8 @@ export interface CustomerAddressInput {
   city?: string;
   state?: string;
   country?: string;
-  latitude?: string;
-  longitude?: string;
+  latitude?: number | string;
+  longitude?: number | string;
   directionNote?: string;
 }
 
