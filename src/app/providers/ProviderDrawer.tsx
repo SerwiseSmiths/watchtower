@@ -14,6 +14,7 @@ import {
 import { CloseIcon } from '../tickets/icons';
 import { SkillIcon, SKILL_LABELS, SKILL_ORDER } from './skillIcons';
 import AddressFields from './AddressFields';
+import DutySection from './DutySection';
 import ProviderLedgerDrawer from './ProviderLedgerDrawer';
 import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
 
@@ -128,6 +129,7 @@ export default function ProviderDrawer({
   const [error, setError] = useState<string | null>(null);
   const [tiers, setTiers] = useState<NexusProviderTier[]>([]);
   const [ledgerMode, setLedgerMode] = useState<'view' | 'payout' | null>(null);
+  const [providerActive, setProviderActive] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -167,7 +169,10 @@ export default function ProviderDrawer({
 
     setLoading(true);
     fetchProviderDetailAction(providerId)
-      .then((provider) => setForm(providerToForm(provider)))
+      .then((provider) => {
+        setForm(providerToForm(provider));
+        setProviderActive(provider.isActive);
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load provider'))
       .finally(() => setLoading(false));
   }, [open, providerId, prefill]);
@@ -313,6 +318,13 @@ export default function ProviderDrawer({
           <div style={{ padding: 40, textAlign: 'center', color: '#B7B7B7' }}>Loading…</div>
         ) : (
           <>
+            {providerId && (
+              <DutySection
+                provider={{ id: providerId, firstName: form.firstName || null, lastName: form.lastName || null, phoneNo: form.phoneNo }}
+                isActive={providerActive}
+              />
+            )}
+
             <div className="row g-3 mb-3">
               <div className="col-6">
                 <div style={fieldLabelStyle}>First Name</div>

@@ -6,6 +6,7 @@ import { ChevronRightIcon } from '../tickets/icons';
 import { formatCurrency, type ProviderRow } from './mapProvider';
 import ProviderDrawer, { type ProviderPrefill } from './ProviderDrawer';
 import JoinRequests from './JoinRequests';
+import DutyToggle from './DutyToggle';
 import RootSidebar from '@/components/RootSidebar';
 import type { NexusProviderSignup } from '@/lib/nexus/providerSignups';
 
@@ -154,6 +155,7 @@ export default function ProvidersView({
             </div>
             <div style={{ width: 200, ...labelStyle }}>Name</div>
             <div style={{ width: 130, ...labelStyle }}>Phone Number</div>
+            <div style={{ width: 95, ...labelStyle }}>Duty</div>
             <div style={{ width: 90, ...labelStyle }}>Tier</div>
             <div style={{ width: 120, ...labelStyle }}>Complaint Success</div>
             <div style={{ width: 130, ...labelStyle }}>Location</div>
@@ -184,6 +186,13 @@ export default function ProvidersView({
                 {provider.name}
               </div>
               <div style={{ width: 130, ...cellStyle }}>{provider.phoneNumber}</div>
+              <div style={{ width: 95 }}>
+                <DutyToggle
+                  provider={{ id: provider.id, firstName: provider.firstName, lastName: provider.lastName, phoneNo: provider.phoneNumber }}
+                  isOnDuty={provider.isOnDuty}
+                  disabled={!provider.isActive}
+                />
+              </div>
               <div style={{ width: 90 }}>
                 {provider.providerTierName ? (
                   <span

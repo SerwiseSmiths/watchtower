@@ -132,6 +132,14 @@ export function describeLogEvent(log: TicketLogEntry): string {
       return 'Job alert shown to provider';
     case 'ASSIGNMENT_EXPIRED_REASSIGNING':
       return 'Provider did not respond — reassigning';
+    case 'ASSIGNMENT_OFFER_EXPIRED':
+      return 'Provider did not answer the job offer in time — offering to the next provider';
+    case 'ASSIGNMENT_OFFER_WITHDRAWN':
+      return 'Job offer withdrawn — provider went off duty';
+    case 'ASSIGNMENT_WAITING':
+      return 'Waiting in the pool — no free provider on duty nearby';
+    case 'ASSIGNMENT_ROUND_STARTED':
+      return 'Daily pool release — providers who declined earlier can be offered it again';
     case 'WHATSAPP_NUDGE_SENT':
       return 'Customer nudged on WhatsApp';
     default:

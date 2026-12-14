@@ -58,6 +58,9 @@ export interface NexusProviderDetail {
   currentAddress: NexusProviderAddress | null;
   aadharAddress: NexusProviderAddress | null;
   adminNotes: string | null;
+  /** Duty switch — only on-duty providers are auto-offered complaints (any hour). */
+  isOnDuty: boolean;
+  dutyChangedAt: string | null;
   providerTierId: string | null;
   providerTierName: string | null;
   providerTierColor: string | null;
@@ -139,4 +142,44 @@ export async function approveProviderBankAccount(id: string): Promise<NexusProvi
   const res = await nexusFetch(`/user/providers/${id}/bank-account/approve`, { method: 'PATCH' });
   const body = await res.json();
   return body.data.bankAccount as NexusProviderBankAccount;
+}
+
+// ─── Duty switch ─────────────────────────────────────────────────────────────
+
+export type DutyActor = 'PROVIDER' | 'ADMIN' | 'AUTO';
+
+export interface NexusDutySession {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  startedBy: DutyActor;
+  endedBy: DutyActor | null;
+}
+
+export interface NexusProviderDuty {
+  isOnDuty: boolean;
+  dutyChangedAt: string | null;
+  /** Start of the current on-duty stretch; null while off duty. */
+  onDutySince: string | null;
+  /** Offers let expire in a row — enough of them switches the provider off automatically. */
+  consecutiveMissedOffers: number;
+  sessions: NexusDutySession[];
+}
+
+export async function fetchProviderDuty(id: string, days = 30): Promise<NexusProviderDuty> {
+  const res = await nexusFetch(`/user/providers/${id}/duty?days=${days}`);
+  const body = await res.json();
+  return body.data as NexusProviderDuty;
+}
+
+// Same effect as the provider's own switch in radix: off withdraws their
+// unanswered offers (re-offered to others); on offers them waiting complaints.
+export async function setProviderDuty(id: string, isOnDuty: boolean): Promise<Omit<NexusProviderDuty, 'sessions'>> {
+  const res = await nexusFetch(`/user/providers/${id}/duty`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isOnDuty }),
+  });
+  const body = await res.json();
+  return body.data as Omit<NexusProviderDuty, 'sessions'>;
 }
