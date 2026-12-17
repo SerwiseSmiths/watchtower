@@ -5,10 +5,16 @@ import { requireRootSession } from '@/lib/auth/require-root-session';
 import { revalidatePath, updateTag } from 'next/cache';
 import { createCustomer, type NexusCustomerDetail, type CreateCustomerInput } from '@/lib/nexus/customers';
 import { logAudit } from '@/lib/audit/log';
+import { errorMessage, type ActionResult } from '@/lib/action-result';
 
-export async function createCustomerAction(input: CreateCustomerInput): Promise<NexusCustomerDetail> {
+export async function createCustomerAction(input: CreateCustomerInput): Promise<ActionResult> {
   await requireRootSession();
-  const customer = await createCustomer(input);
+  let customer: NexusCustomerDetail;
+  try {
+    customer = await createCustomer(input);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
   revalidatePath('/customers');
   updateTag('customers');
   await logAudit({
@@ -18,5 +24,5 @@ export async function createCustomerAction(input: CreateCustomerInput): Promise<
     entityLabel: [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.phoneNo,
     after: { ...customer },
   });
-  return customer;
+  return { ok: true, data: null };
 }

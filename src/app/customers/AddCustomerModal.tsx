@@ -35,7 +35,11 @@ export default function AddCustomerModal({ onClose, onCreated }: { onClose: () =
     setSaving(true);
     setError(null);
     try {
-      await createCustomerAction({ ...form, email: form.email || undefined });
+      const result = await createCustomerAction({ ...form, email: form.email || undefined });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
       onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create customer');
