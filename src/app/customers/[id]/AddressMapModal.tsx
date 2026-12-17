@@ -73,9 +73,13 @@ export default function AddressMapModal({
       : [initial.addressLineOne, initial.area, initial.city, initial.state].filter(Boolean).join(', '),
   );
   const [placeName, setPlaceName] = useState('');
+  const streetTyped = useRef(false);
   const [directionNote, setDirectionNote] = useState(initial.directionNote ?? '');
   const [lat, setLat] = useState(initial.latitude ? Number(initial.latitude) : DEFAULT_LAT);
   const [lng, setLng] = useState(initial.longitude ? Number(initial.longitude) : DEFAULT_LNG);
+  // False while the map only shows the default city view — that point is never saved as the address
+  const [located, setLocated] = useState(Boolean(initial.latitude && initial.longitude));
+  const [moved, setMoved] = useState(false);
   const [location, setLocation] = useState<DerivedLocation>({
     area: initial.area ?? undefined,
     city: initial.city ?? undefined,
@@ -90,6 +94,9 @@ export default function AddressMapModal({
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Only the newest search / location lookup may update the form; late answers are dropped
+  const searchSeq = useRef(0);
+  const lookupSeq = useRef(0);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -101,69 +108,89 @@ export default function AddressMapModal({
 
   function handleSearchChange(text: string) {
     setQuery(text);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
+    cancelSearch();
+    const seq = searchSeq.current;
     debounceRef.current = setTimeout(async () => {
-      const results = await searchAddressAction(text);
+      const results = await searchAddressAction(text, { lat, lng });
+      if (seq !== searchSeq.current) return;
       setPredictions(results);
       setOpen(results.length > 0);
     }, 300);
   }
 
+  function cancelSearch() {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchSeq.current++;
+  }
+
+  function movePin(newLat: number, newLng: number) {
+    setLat(newLat);
+    setLng(newLng);
+    setLocated(true);
+    setMoved(true);
+  }
+
   async function selectPrediction(prediction: AddressPrediction) {
-    setLat(prediction.lat);
-    setLng(prediction.lng);
+    cancelSearch();
+    const seq = ++lookupSeq.current;
+    movePin(prediction.lat, prediction.lng);
     setAutofillText(prediction.description);
     setPlaceName(prediction.mainText);
+    if (!streetTyped.current) setStreet(prediction.mainText);
     setLocation(deriveLocation(prediction));
     setQuery('');
+    setPredictions([]);
     setOpen(false);
-    // Autocomplete coordinates are rounded to 4 decimals and carry no structured
-    // fields — place details returns the exact point plus city/state/pincode.
+    // Autocomplete carries no structured fields — place details returns the
+    // exact point plus city/state/pincode.
     setResolving(true);
     try {
       const details = await placeDetailsAction(prediction.placeId);
-      if (details) {
-        setLat(details.lat);
-        setLng(details.lng);
-        setLocation(deriveLocation({ ...details, secondaryText: prediction.secondaryText, description: prediction.description }));
-        return;
-      }
-      const structured = await reverseGeocodeAction(prediction.lat, prediction.lng);
+      const structured = details ?? (await reverseGeocodeAction(prediction.lat, prediction.lng));
+      if (seq !== lookupSeq.current) return;
+      if (details) movePin(details.lat, details.lng);
       if (structured) setLocation(deriveLocation({ ...structured, secondaryText: prediction.secondaryText, description: prediction.description }));
     } finally {
-      setResolving(false);
+      if (seq === lookupSeq.current) setResolving(false);
     }
   }
 
   async function handleMapChange(newLat: number, newLng: number) {
-    setLat(newLat);
-    setLng(newLng);
-    const prediction = await reverseGeocodeAction(newLat, newLng);
-    if (prediction) {
-      setAutofillText(prediction.description);
-      setPlaceName(prediction.mainText);
-      setLocation(deriveLocation(prediction));
+    const seq = ++lookupSeq.current;
+    movePin(newLat, newLng);
+    setResolving(true);
+    try {
+      const prediction = await reverseGeocodeAction(newLat, newLng).catch(() => null);
+      if (seq !== lookupSeq.current) return;
+      // No match: clear the old place rather than pair its text with the new pin
+      setAutofillText(prediction?.description ?? '');
+      setPlaceName(prediction?.mainText ?? '');
+      setLocation(prediction ? deriveLocation(prediction) : {});
+    } finally {
+      if (seq === lookupSeq.current) setResolving(false);
     }
   }
 
   function submit() {
+    // On edit, a part the new location doesn't have is blanked so the old one isn't left behind
+    const part = (value?: string) => value || (initial.id && moved ? '' : undefined);
     onSave({
       title: saveAs,
       houseNo,
       societyName: street.trim() || placeName || houseNo || 'Address',
-      addressLineOne: autofillText || undefined,
-      area: location.area,
-      city: location.city,
-      state: location.state,
+      addressLineOne: part(autofillText),
+      area: part(location.area),
+      city: part(location.city),
+      state: part(location.state),
       country: location.country,
-      pinCode: location.pinCode,
-      latitude: String(lat),
-      longitude: String(lng),
+      pinCode: part(location.pinCode),
+      ...(located && { latitude: String(lat), longitude: String(lng) }),
       directionNote: directionNote || undefined,
     });
   }
 
-  const canSave = houseNo.trim().length > 0 && !resolving;
+  // A new address needs a real location; old ones saved without one can still be edited
+  const canSave = houseNo.trim().length > 0 && !resolving && (located || Boolean(initial.id));
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.45)' }}>
@@ -246,7 +273,7 @@ export default function AddressMapModal({
 
           <div>
             <div style={labelStyle}>Street / Road / Area Name</div>
-            <input value={street} onChange={(e) => setStreet(e.target.value)} style={inputStyle} />
+            <input value={street} onChange={(e) => { streetTyped.current = true; setStreet(e.target.value); }} style={inputStyle} />
           </div>
 
           <div>

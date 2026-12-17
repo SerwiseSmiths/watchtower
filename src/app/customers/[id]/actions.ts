@@ -18,9 +18,9 @@ import {
 import { autocompleteAddress, fetchPlaceDetails, reverseGeocodeAddress, type AddressPrediction } from '@/lib/nexus/geocode';
 import { logAudit } from '@/lib/audit/log';
 
-export async function searchAddressAction(query: string): Promise<AddressPrediction[]> {
+export async function searchAddressAction(query: string, near?: { lat: number; lng: number }): Promise<AddressPrediction[]> {
   await requireRootSession();
-  return autocompleteAddress(query);
+  return autocompleteAddress(query, near);
 }
 
 export async function reverseGeocodeAction(lat: number, lng: number): Promise<AddressPrediction | null> {

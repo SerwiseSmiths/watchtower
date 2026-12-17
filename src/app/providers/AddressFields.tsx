@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { NexusProviderAddress } from '@/lib/nexus/providers';
-import { searchAddressAction } from './actions';
+import { placeDetailsAction, searchAddressAction } from './actions';
 import type { AddressPrediction } from '@/lib/nexus/geocode';
 
 const inputStyle: CSSProperties = {
@@ -20,18 +20,21 @@ const inputStyle: CSSProperties = {
 
 const labelStyle: CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#454545', marginBottom: 4 };
 
-/** Ola Maps' autocomplete only returns free-text description strings, not
- *  structured fields — this is a best-effort split, not a real geocoder.
- *  Indian addresses end "…, City, State, 395007, India", so the pincode is
- *  pulled out first or every field shifts by one. */
-function deriveLocationFromPrediction(prediction: AddressPrediction): Pick<NexusProviderAddress, 'city' | 'state' | 'country' | 'pinCode'> {
+/** Best-effort split of the free-text address, used until (or if) place details
+ *  can't supply the real fields. Indian addresses end "…, City, State, 395007,
+ *  India", so the pincode is pulled out first or every field shifts by one.
+ *  Missing parts are blank so a previous address's values don't linger. */
+function deriveLocationFromPrediction(prediction: AddressPrediction): Pick<NexusProviderAddress, 'area' | 'city' | 'state' | 'country' | 'pinCode'> {
   const parts = prediction.secondaryText.split(',').map((p) => p.trim()).filter(Boolean);
   const pinIndex = parts.findIndex((p) => /^\d{6}$/.test(p));
-  const pinCode = pinIndex >= 0 ? parts.splice(pinIndex, 1)[0] : undefined;
-  const country = parts[parts.length - 1];
-  const state = parts[parts.length - 2];
-  const city = parts[parts.length - 3] ?? parts[0];
-  return { city, state, country, ...(pinCode && { pinCode }) };
+  const pinCode = pinIndex >= 0 ? parts.splice(pinIndex, 1)[0] : '';
+  return {
+    area: prediction.area ?? '',
+    city: prediction.city ?? parts[parts.length - 3] ?? parts[0] ?? '',
+    state: prediction.state ?? parts[parts.length - 2] ?? '',
+    country: prediction.country ?? parts[parts.length - 1] ?? 'India',
+    pinCode: prediction.pinCode ?? pinCode,
+  };
 }
 
 export default function AddressFields({
@@ -48,6 +51,14 @@ export default function AddressFields({
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Only the newest search / picked place may update the form; late answers are dropped
+  const searchSeq = useRef(0);
+  const pickSeq = useRef(0);
+  // Latest form value, so place details arriving later doesn't undo typing done meanwhile
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -60,23 +71,38 @@ export default function AddressFields({
   function handleSearchChange(text: string) {
     setQuery(text);
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    const seq = ++searchSeq.current;
     debounceRef.current = setTimeout(async () => {
       const results = await searchAddressAction(text);
+      if (seq !== searchSeq.current) return;
       setPredictions(results);
       setOpen(results.length > 0);
     }, 300);
   }
 
-  function selectPrediction(prediction: AddressPrediction) {
-    const location = deriveLocationFromPrediction(prediction);
+  async function selectPrediction(prediction: AddressPrediction) {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchSeq.current++;
+    const seq = ++pickSeq.current;
     onChange({
       ...value,
-      ...location,
+      ...deriveLocationFromPrediction(prediction),
+      addressLineOne: prediction.mainText,
       latitude: String(prediction.lat),
       longitude: String(prediction.lng),
     });
     setQuery(prediction.description);
+    setPredictions([]);
     setOpen(false);
+
+    const details = await placeDetailsAction(prediction.placeId);
+    if (!details || seq !== pickSeq.current) return;
+    onChange({
+      ...valueRef.current,
+      ...deriveLocationFromPrediction({ ...details, secondaryText: prediction.secondaryText }),
+      latitude: String(details.lat),
+      longitude: String(details.lng),
+    });
   }
 
   return (

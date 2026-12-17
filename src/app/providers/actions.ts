@@ -16,7 +16,7 @@ import {
   type ProviderInput,
 } from '@/lib/nexus/providers';
 import { listProviderTiers, type NexusProviderTier } from '@/lib/nexus/providerTiers';
-import { autocompleteAddress, type AddressPrediction } from '@/lib/nexus/geocode';
+import { autocompleteAddress, fetchPlaceDetails, type AddressPrediction } from '@/lib/nexus/geocode';
 import { fetchProviderWalletHistory, payoutProviderWallet, type NexusWalletHistory } from '@/lib/nexus/wallet';
 import { logAudit } from '@/lib/audit/log';
 import { errorMessage, type ActionResult } from '@/lib/action-result';
@@ -89,6 +89,11 @@ export async function setProviderSignupStatusAction(
 export async function searchAddressAction(query: string): Promise<AddressPrediction[]> {
   await requireRootSession();
   return autocompleteAddress(query);
+}
+
+export async function placeDetailsAction(placeId: string): Promise<AddressPrediction | null> {
+  await requireRootSession();
+  return fetchPlaceDetails(placeId).catch(() => null);
 }
 
 export async function approveProviderBankAccountAction(id: string): Promise<NexusProviderBankAccount> {

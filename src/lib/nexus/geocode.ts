@@ -8,7 +8,7 @@ export interface AddressPrediction {
   lat: number;
   lng: number;
   types: string[];
-  // Structured fields — only present on reverse-geocode results.
+  // Structured fields — only present on reverse-geocode and place-details results.
   area?: string;
   city?: string;
   state?: string;
@@ -16,9 +16,11 @@ export interface AddressPrediction {
   pinCode?: string;
 }
 
-export async function autocompleteAddress(input: string): Promise<AddressPrediction[]> {
+/** `near` ranks places around that point first (nexus defaults to Surat). */
+export async function autocompleteAddress(input: string, near?: { lat: number; lng: number }): Promise<AddressPrediction[]> {
   if (input.trim().length < 3) return [];
-  const res = await nexusFetch(`/address/autocomplete?input=${encodeURIComponent(input)}`);
+  const bias = near ? `&lat=${near.lat}&lng=${near.lng}` : '';
+  const res = await nexusFetch(`/address/autocomplete?input=${encodeURIComponent(input)}${bias}`);
   const body = await res.json();
   return body.data?.predictions ?? [];
 }
