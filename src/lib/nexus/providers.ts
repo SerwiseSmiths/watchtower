@@ -90,6 +90,28 @@ export interface ProviderInput {
   imageBase64?: string;
   imageMimeType?: string;
   bankAccount?: ProviderBankAccountInput;
+  /** Create only: turn this existing customer into the provider instead of creating a new account. */
+  convertCustomerId?: string;
+}
+
+/** The account that already holds a phone number. */
+export interface NexusPhoneAccount {
+  id: string;
+  role: 'CUSTOMER' | 'PROVIDER' | 'ADMIN';
+  isDeleted: boolean;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  avatar: string | null;
+  walletBalance: number;
+  /** What stops a customer being converted, e.g. "2 open bookings". Empty when they can be. */
+  conversionBlockers: string[];
+}
+
+export async function lookupPhone(phoneNo: string): Promise<NexusPhoneAccount | null> {
+  const res = await nexusFetch(`/user/phone-lookup?phoneNo=${encodeURIComponent(phoneNo)}`);
+  const body = await res.json();
+  return body.data.account as NexusPhoneAccount | null;
 }
 
 /** Lists active providers for a reassignment picker — nexus's ADMIN-only /user/providers. */
