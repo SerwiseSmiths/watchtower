@@ -234,10 +234,12 @@ export default function ProviderDrawer({
           : undefined,
       };
 
-      if (providerId) {
-        await updateProviderAction(providerId, payload);
-      } else {
-        await createProviderAction(payload);
+      const result = providerId
+        ? await updateProviderAction(providerId, payload)
+        : await createProviderAction(payload);
+      if (!result.ok) {
+        setError(result.error);
+        return;
       }
 
       router.refresh();
@@ -254,7 +256,11 @@ export default function ProviderDrawer({
     setApprovingBank(true);
     setError(null);
     try {
-      await approveProviderBankAccountAction(providerId);
+      const result = await approveProviderBankAccountAction(providerId);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
       setForm((p) => ({ ...p, isBankApproved: true }));
       router.refresh();
     } catch (err) {
