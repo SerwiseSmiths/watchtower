@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
-import type { NexusProviderAddress, NexusProviderDetail, DeviceTypeKey } from '@/lib/nexus/providers';
+import type { NexusPhoneAccount, NexusProviderAddress, NexusProviderDetail, DeviceTypeKey } from '@/lib/nexus/providers';
 import type { NexusProviderTier } from '@/lib/nexus/providerTiers';
 import {
   createProviderAction,
@@ -10,10 +10,12 @@ import {
   fetchProviderDetailAction,
   fetchProviderTiersAction,
   approveProviderBankAccountAction,
+  lookupPhoneAction,
 } from './actions';
 import { CloseIcon } from '../tickets/icons';
 import { SkillIcon, SKILL_LABELS, SKILL_ORDER } from './skillIcons';
 import AddressFields from './AddressFields';
+import PhoneAccountNotice from './PhoneAccountNotice';
 import DutySection from './DutySection';
 import ProviderLedgerDrawer from './ProviderLedgerDrawer';
 import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
@@ -130,6 +132,31 @@ export default function ProviderDrawer({
   const [tiers, setTiers] = useState<NexusProviderTier[]>([]);
   const [ledgerMode, setLedgerMode] = useState<'view' | 'payout' | null>(null);
   const [providerActive, setProviderActive] = useState(true);
+  const [phoneLookup, setPhoneLookup] = useState<{ phoneNo: string; account: NexusPhoneAccount | null } | null>(null);
+  const [convertCustomerId, setConvertCustomerId] = useState<string | null>(null);
+
+  // Adding a provider: does this number already have an account?
+  const newPhoneNo = open && !providerId ? form.phoneNo.trim() : '';
+  useEffect(() => {
+    if (!/^\d{10}$/.test(newPhoneNo)) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      lookupPhoneAction(newPhoneNo)
+        .then((account) => {
+          if (!cancelled) setPhoneLookup({ phoneNo: newPhoneNo, account });
+        })
+        // Only a hint — saving still checks the number
+        .catch(() => {});
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [newPhoneNo]);
+
+  // Tied to the number it was found for, so editing the number drops the match and the conversion
+  const phoneAccount = newPhoneNo && phoneLookup?.phoneNo === newPhoneNo ? phoneLookup.account : null;
+  const converting = phoneAccount !== null && phoneAccount.id === convertCustomerId;
 
   useEffect(() => {
     if (!open) return;
@@ -149,6 +176,8 @@ export default function ProviderDrawer({
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setPhoneLookup(null);
+    setConvertCustomerId(null);
 
     if (!providerId) {
       setForm(
@@ -176,6 +205,18 @@ export default function ProviderDrawer({
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load provider'))
       .finally(() => setLoading(false));
   }, [open, providerId, prefill]);
+
+  function handleConvert(account: NexusPhoneAccount) {
+    setConvertCustomerId(account.id);
+    setError(null);
+    // Fill in what the customer already gave us, without overwriting what was typed
+    setForm((prev) => ({
+      ...prev,
+      firstName: prev.firstName || (account.firstName ?? ''),
+      lastName: prev.lastName || (account.lastName ?? ''),
+      email: prev.email || (account.email ?? ''),
+    }));
+  }
 
   function toggleSkill(skill: DeviceTypeKey) {
     setForm((prev) => ({
@@ -236,7 +277,7 @@ export default function ProviderDrawer({
 
       const result = providerId
         ? await updateProviderAction(providerId, payload)
-        : await createProviderAction(payload);
+        : await createProviderAction({ ...payload, convertCustomerId: converting && phoneAccount ? phoneAccount.id : undefined });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -371,6 +412,15 @@ export default function ProviderDrawer({
                 />
               </div>
             </div>
+
+            {phoneAccount && (
+              <PhoneAccountNotice
+                account={phoneAccount}
+                converting={converting}
+                onConvert={() => handleConvert(phoneAccount)}
+                onUndo={() => setConvertCustomerId(null)}
+              />
+            )}
 
             <div className="row g-3 mb-3">
               <div className="col-6">
@@ -616,7 +666,7 @@ export default function ProviderDrawer({
                 opacity: saving ? 0.6 : 1,
               }}
             >
-              {saving ? 'Saving…' : 'Save & Continue'}
+              {saving ? 'Saving…' : converting ? 'Convert & Save' : 'Save & Continue'}
             </button>
           </>
         )}

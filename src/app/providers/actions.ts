@@ -9,9 +9,11 @@ import {
   fetchProvider,
   approveProviderBankAccount,
   fetchProviderDuty,
+  lookupPhone,
   setProviderDuty,
   type NexusProviderDuty,
   type NexusProviderDetail,
+  type NexusPhoneAccount,
   type ProviderInput,
 } from '@/lib/nexus/providers';
 import { listProviderTiers, type NexusProviderTier } from '@/lib/nexus/providerTiers';
@@ -35,6 +37,11 @@ export async function fetchProviderTiersAction(): Promise<NexusProviderTier[]> {
   return listProviderTiers();
 }
 
+export async function lookupPhoneAction(phoneNo: string): Promise<NexusPhoneAccount | null> {
+  await requireRootSession();
+  return lookupPhone(phoneNo);
+}
+
 export async function createProviderAction(input: ProviderInput): Promise<ActionResult> {
   await requireRootSession();
   let provider: NexusProviderDetail;
@@ -47,7 +54,18 @@ export async function createProviderAction(input: ProviderInput): Promise<Action
   updateTag('providers');
   // nexus closes out any pending "Join Serwise" request for this phone number
   updateTag('provider-signups');
-  await logAudit({ module: 'provider', action: 'CREATE', entityId: provider.id, entityLabel: providerLabel(provider), after: { ...provider } });
+  if (input.convertCustomerId) {
+    revalidatePath('/customers');
+    updateTag('customers');
+    updateTag(`customer:${provider.id}`);
+  }
+  await logAudit({
+    module: 'provider',
+    action: 'CREATE',
+    entityId: provider.id,
+    entityLabel: providerLabel(provider),
+    after: { ...provider, ...(input.convertCustomerId && { convertedFrom: 'CUSTOMER' }) },
+  });
   return { ok: true, data: null };
 }
 
