@@ -8,13 +8,16 @@ import {
   updateProvider,
   fetchProvider,
   approveProviderBankAccount,
+  fetchProviderDuty,
   lookupPhone,
+  setProviderDuty,
+  type NexusProviderDuty,
   type NexusProviderDetail,
   type NexusPhoneAccount,
   type ProviderInput,
 } from '@/lib/nexus/providers';
 import { listProviderTiers, type NexusProviderTier } from '@/lib/nexus/providerTiers';
-import { autocompleteAddress, type AddressPrediction } from '@/lib/nexus/geocode';
+import { autocompleteAddress, fetchPlaceDetails, type AddressPrediction } from '@/lib/nexus/geocode';
 import { fetchProviderWalletHistory, payoutProviderWallet, type NexusWalletHistory } from '@/lib/nexus/wallet';
 import { logAudit } from '@/lib/audit/log';
 import { errorMessage, type ActionResult } from '@/lib/action-result';
@@ -115,6 +118,11 @@ export async function searchAddressAction(query: string): Promise<AddressPredict
   return autocompleteAddress(query);
 }
 
+export async function placeDetailsAction(placeId: string): Promise<AddressPrediction | null> {
+  await requireRootSession();
+  return fetchPlaceDetails(placeId).catch(() => null);
+}
+
 export async function approveProviderBankAccountAction(id: string): Promise<ActionResult> {
   await requireRootSession();
   try {
@@ -163,4 +171,35 @@ export async function payoutProviderAction(
     changes: { walletPayout: { old: null, new: amount }, ...(note && { note: { old: null, new: note } }) },
   });
   return { ok: true, data: null };
+}
+
+export async function fetchProviderDutyAction(id: string): Promise<NexusProviderDuty> {
+  await requireRootSession();
+  return fetchProviderDuty(id);
+}
+
+// Switch a provider on/off duty on their behalf (e.g. they phoned in). Off
+// withdraws their unanswered job offers, which nexus re-offers to others.
+export async function setProviderDutyAction(
+  provider: { id: string; firstName: string | null; lastName: string | null; phoneNo: string },
+  isOnDuty: boolean,
+): Promise<ActionResult<{ isOnDuty: boolean }>> {
+  await requireRootSession();
+  try {
+    const duty = await setProviderDuty(provider.id, isOnDuty);
+    revalidatePath('/providers');
+    updateTag('providers');
+    updateTag(`provider:${provider.id}`);
+    await logAudit({
+      module: 'provider',
+      action: 'UPDATE',
+      entityId: provider.id,
+      entityLabel: providerLabel(provider),
+      before: { isOnDuty: !isOnDuty },
+      after: { isOnDuty: duty.isOnDuty },
+    });
+    return { ok: true, data: { isOnDuty: duty.isOnDuty } };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
 }

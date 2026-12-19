@@ -10,6 +10,7 @@ export interface ProviderRow {
   phoneNumber: string;
   email: string | null;
   isActive: boolean;
+  isOnDuty: boolean;
   skills: string[];
   providerTierName: string | null;
   providerTierColor: string | null;
@@ -53,6 +54,7 @@ export function mapProviderToRow(provider: NexusProviderDetail): ProviderRow {
     phoneNumber: provider.phoneNo,
     email: provider.email,
     isActive: provider.isActive,
+    isOnDuty: provider.isOnDuty ?? false,
     skills: provider.skillGroups.flatMap((g) => g.deviceTypes),
     providerTierName: provider.providerTierName,
     providerTierColor: provider.providerTierColor,

@@ -411,7 +411,9 @@ export default function TicketDetailPanel({
           </div>
 
           <TicketLifecycleActions
+            key={content.complaintId}
             complaintId={content.complaintId}
+            customerId={content.customerId}
             isClosed={content.stage === 'COMPLETED' || content.stage === 'REJECTED'}
           />
 

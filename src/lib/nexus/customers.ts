@@ -17,7 +17,35 @@ export interface NexusCustomerAddress {
   longitude: number | string | null;
   directionNote: string | null;
   isDeleted: boolean;
+  /** Why it was archived. Null while active, and on addresses archived before 2026-12-19. */
+  archiveReason: AddressArchiveReason | null;
+  archivedAt: string | null;
   createdAt: string;
+}
+
+/** MOVED: the customer moved house. ARCHIVED: set aside by them or an admin. DELETED: the customer's own delete. */
+export type AddressArchiveReason = 'MOVED' | 'ARCHIVED' | 'DELETED';
+
+/** One move house: devices went from one of the customer's addresses to another. */
+export interface NexusAddressTransfer {
+  id: string;
+  fromAddress: NexusCustomerAddress;
+  toAddress: NexusCustomerAddress;
+  deviceIds: string[];
+  /** A user id, or "watchtower-admin" for moves made here. */
+  actorId: string;
+  actorRole: 'CUSTOMER' | 'PROVIDER' | 'ADMIN';
+  note: string | null;
+  createdAt: string;
+}
+
+export interface MoveAddressInput {
+  toAddressId: string;
+  /** Omitted = every device at the old address. */
+  deviceIds?: string[];
+  /** Archive the old address as MOVED. Nexus defaults to true. */
+  archiveOld?: boolean;
+  note?: string;
 }
 
 export interface NexusCustomerListItem {
@@ -80,7 +108,10 @@ export interface UpdateCustomerInput {
   firstName?: string;
   lastName?: string;
   phoneNo?: string;
+  /** '' removes it */
   email?: string;
+  imageBase64?: string;
+  imageMimeType?: string;
 }
 
 export async function updateCustomer(id: string, input: UpdateCustomerInput): Promise<NexusCustomerDetail> {
@@ -139,4 +170,21 @@ export async function archiveCustomerAddress(customerId: string, addressId: stri
 
 export async function restoreCustomerAddress(customerId: string, addressId: string): Promise<void> {
   await nexusFetch(`/user/customers/${customerId}/addresses/${addressId}/restore`, { method: 'PATCH' });
+}
+
+/** Move house: the customer's devices go from `fromAddressId` to `input.toAddressId`, and the
+ *  old address is archived as MOVED unless archiveOld is false. Throws nexus's message on a
+ *  rule violation (open job, device not at that address, …). */
+export async function moveCustomerAddress(customerId: string, fromAddressId: string, input: MoveAddressInput): Promise<void> {
+  await nexusFetch(`/user/customers/${customerId}/addresses/${fromAddressId}/move`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchCustomerAddressTransfers(customerId: string): Promise<NexusAddressTransfer[]> {
+  const res = await nexusFetch(`/user/customers/${customerId}/address-transfers`, {}, { tags: [`customer:${customerId}`] });
+  const body = await res.json();
+  return body.data.transfers as NexusAddressTransfer[];
 }

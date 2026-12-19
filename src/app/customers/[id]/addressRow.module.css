@@ -1,0 +1,36 @@
+/* ⋮ menu — Figma "Property 1=Variant2": opens to the left of the dots, top-aligned with them. */
+.menu {
+  position: absolute;
+  top: 9px;
+  right: 26px;
+  z-index: 10;
+  width: 84px;
+  background: #fff;
+  border: 1px solid #b7b7b7;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  background: #fff;
+  border: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: #b7b7b7;
+}
+
+.item + .item {
+  border-top: 0.5px solid #b7b7b7;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: #f7f7f7;
+  color: #181818;
+  outline: none;
+}

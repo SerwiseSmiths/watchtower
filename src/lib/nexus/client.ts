@@ -38,6 +38,14 @@ export interface NexusCacheOptions {
   revalidate?: number;
 }
 
+/** A nexus error response: its message, HTTP status, and `data` (e.g. `{ code: 'ADDRESS_ARCHIVED' }`). */
+export class NexusError extends Error {
+  constructor(message: string, readonly status: number, readonly data: unknown) {
+    super(message);
+    this.name = 'NexusError';
+  }
+}
+
 export async function nexusFetch(path: string, init: RequestInit = {}, cacheOpts?: NexusCacheOptions): Promise<Response> {
   const res = await fetch(`${getNexusApiUrl()}${path}`, {
     ...init,
@@ -62,12 +70,11 @@ export async function nexusFetch(path: string, init: RequestInit = {}, cacheOpts
       redirect('/api/force-logout');
     }
 
-    const message = await res
+    const body = await res
       .clone()
       .json()
-      .then((body) => body?.message as string | undefined)
-      .catch(() => undefined);
-    throw new Error(message || `Nexus ${init.method ?? 'GET'} ${path} failed with ${res.status}`);
+      .catch(() => undefined) as { message?: string; data?: unknown } | undefined;
+    throw new NexusError(body?.message || `Nexus ${init.method ?? 'GET'} ${path} failed with ${res.status}`, res.status, body?.data);
   }
 
   return res;

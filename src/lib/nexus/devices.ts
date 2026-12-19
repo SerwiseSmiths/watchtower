@@ -45,3 +45,20 @@ export async function listDevicesForCustomer(customerId: string, deviceKey: Devi
   const body = await res.json();
   return body.data.devices as NexusDeviceSummary[];
 }
+
+/** Every active device a customer owns, as ADMIN. */
+export async function listAllDevicesForCustomer(customerId: string): Promise<NexusDeviceSummary[]> {
+  const res = await nexusFetch(`/device/customer/${customerId}`, {}, { tags: [`customer:${customerId}`] });
+  const body = await res.json();
+  return body.data.devices as NexusDeviceSummary[];
+}
+
+/** Places a customer's device at one of their active addresses, as ADMIN. Nexus records it in the
+ *  device's history and refuses while a ticket is open on the device. */
+export async function setDeviceAddressForCustomer(customerId: string, deviceId: string, addressId: string): Promise<void> {
+  await nexusFetch(`/device/customer/${customerId}/${deviceId}/address`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ addressId }),
+  });
+}

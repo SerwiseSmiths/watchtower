@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ROOT_SESSION_COOKIE_NAME, verifyRootSession } from '@/lib/auth/root-session';
-import { fetchCustomer } from '@/lib/nexus/customers';
+import { fetchCustomer, fetchCustomerAddressTransfers } from '@/lib/nexus/customers';
+import { listAllDevicesForCustomer } from '@/lib/nexus/devices';
 import CustomerDetailView from './CustomerDetailView';
 
 export default async function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +14,13 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
   if (!session) redirect('/');
 
-  const customer = await fetchCustomer(id);
+  const [customer, transfers, devices] = await Promise.all([
+    fetchCustomer(id),
+    fetchCustomerAddressTransfers(id),
+    listAllDevicesForCustomer(id).catch(() => []),
+  ]);
 
-  return <CustomerDetailView customer={customer} />;
+  return (
+    <CustomerDetailView customer={customer} transfers={transfers} unassignedDevices={devices.filter((d) => !d.address)} />
+  );
 }
