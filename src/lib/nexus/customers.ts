@@ -80,7 +80,10 @@ export interface UpdateCustomerInput {
   firstName?: string;
   lastName?: string;
   phoneNo?: string;
+  /** '' removes it */
   email?: string;
+  imageBase64?: string;
+  imageMimeType?: string;
 }
 
 export async function updateCustomer(id: string, input: UpdateCustomerInput): Promise<NexusCustomerDetail> {

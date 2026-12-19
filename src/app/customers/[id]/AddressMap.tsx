@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -37,7 +37,9 @@ export default function AddressMap({
   onChange: (lat: number, lng: number) => void;
 }) {
   return (
-    <MapContainer center={[lat, lng]} zoom={15} style={{ width: '100%', height: '100%', borderRadius: 5 }} attributionControl={false}>
+    <MapContainer center={[lat, lng]} zoom={15} style={{ width: '100%', height: '100%', borderRadius: 5 }} attributionControl={false} zoomControl={false}>
+      {/* Bottom right: the default top-left spot sits behind the search bar */}
+      <ZoomControl position="bottomright" />
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Marker
         position={[lat, lng]}

@@ -192,135 +192,156 @@ export default function AddressMapModal({
   // A new address needs a real location; old ones saved without one can still be edited
   const canSave = houseNo.trim().length > 0 && !resolving && (located || Boolean(initial.id));
 
+  const heading = initial.id ? 'Edit Address' : 'Add Address';
+
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.45)' }}>
       <div
-        className="d-flex"
-        style={{ width: 768, background: '#FFFFFF', border: '2px solid #E5E5E5', borderRadius: 10, padding: 20, gap: 19 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={heading}
+        style={{ width: 772, maxHeight: '96vh', overflowY: 'auto', background: '#FFFFFF', border: '2px solid #E5E5E5', borderRadius: 10, padding: 20 }}
       >
-        <div style={{ width: 375, height: 502, borderRadius: 5, position: 'relative', flexShrink: 0 }}>
-          {/* Leaflet panes/controls use z-index 400–1000; isolate them so the
-              search overlay below can sit on top once tiles load. */}
-          <div style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate' }}>
-            <AddressMap lat={lat} lng={lng} onChange={handleMapChange} />
+        <div className="d-flex justify-content-between align-items-center" style={{ marginBottom: 15 }}>
+          <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em', color: '#181818', lineHeight: 1.2 }}>{heading}</span>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close"
+            className="d-flex align-items-center justify-content-center"
+            style={{ width: 32, height: 32, background: '#F2F2F2', border: 'none', borderRadius: '50%', flexShrink: 0 }}
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M1 1l10 10M11 1L1 11" stroke="#181818" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="d-flex" style={{ gap: 19 }}>
+          <div style={{ width: 375, height: 502, borderRadius: 5, position: 'relative', flexShrink: 0 }}>
+            {/* Leaflet panes/controls use z-index 400–1000; isolate them so the
+                search overlay below can sit on top once tiles load. */}
+            <div style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate' }}>
+              <AddressMap lat={lat} lng={lng} onChange={handleMapChange} />
+            </div>
+
+            <div
+              ref={boxRef}
+              style={{ position: 'absolute', top: 15, left: 15, right: 15, zIndex: 1 }}
+            >
+              <div className="d-flex align-items-center" style={{ background: '#FFFFFF', borderRadius: 5, padding: '12px 15px', gap: 9, boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>
+                <svg width="17" height="17" viewBox="0 0 17 17" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+                  <circle cx="7" cy="7" r="5.5" stroke="#000" strokeWidth="2" />
+                  <path d="M11 11l4.5 4.5" stroke="#000" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  onFocus={() => predictions.length > 0 && setOpen(true)}
+                  placeholder="Search Address"
+                  style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: 16, fontWeight: 600, letterSpacing: '-0.03em', width: '100%' }}
+                />
+              </div>
+              {open && (
+                <div style={{ background: '#FFFFFF', borderRadius: 6, boxShadow: '0 8px 24px rgba(0,0,0,0.15)', marginTop: 4, maxHeight: 220, overflowY: 'auto' }}>
+                  {predictions.map((p) => (
+                    <button
+                      key={p.placeId}
+                      type="button"
+                      onClick={() => selectPrediction(p)}
+                      className="d-block w-100 text-start"
+                      style={{ background: 'none', border: 'none', padding: '8px 15px', fontSize: 12 }}
+                    >
+                      <div style={{ color: '#000', fontWeight: 600 }}>{p.mainText}</div>
+                      <div style={{ color: '#B7B7B7', fontSize: 10 }}>{p.secondaryText}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div
-            ref={boxRef}
-            style={{ position: 'absolute', top: 15, left: 15, right: 15, zIndex: 1 }}
-          >
-            <div className="d-flex align-items-center" style={{ background: '#FFFFFF', borderRadius: 5, padding: '12px 15px', gap: 9 }}>
-              <span style={{ width: 13, height: 13, border: '2px solid #000', borderRadius: '50%', flexShrink: 0 }} />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                onFocus={() => predictions.length > 0 && setOpen(true)}
-                placeholder="Search Address"
-                style={{ border: 'none', outline: 'none', background: 'transparent', fontSize: 16, fontWeight: 600, letterSpacing: '-0.03em', width: '100%' }}
-              />
-            </div>
-            {open && (
-              <div style={{ background: '#FFFFFF', borderRadius: 6, boxShadow: '0 8px 24px rgba(0,0,0,0.15)', marginTop: 4, maxHeight: 220, overflowY: 'auto' }}>
-                {predictions.map((p) => (
+          <div className="d-flex flex-column" style={{ width: 334, gap: 15 }}>
+            <div>
+              <div style={labelStyle}>Save As</div>
+              <div className="d-flex" style={{ gap: 5 }}>
+                {(['Home', 'Office', 'Other'] as SaveAs[]).map((option) => (
                   <button
-                    key={p.placeId}
+                    key={option}
                     type="button"
-                    onClick={() => selectPrediction(p)}
-                    className="d-block w-100 text-start"
-                    style={{ background: 'none', border: 'none', padding: '8px 15px', fontSize: 12 }}
+                    onClick={() => setSaveAs(option)}
+                    style={{
+                      flex: 1,
+                      background: saveAs === option ? '#181818' : '#E5E5E5',
+                      color: saveAs === option ? '#FFF' : '#454545',
+                      border: 'none',
+                      borderRadius: 5,
+                      padding: '9px 0',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      letterSpacing: '-0.03em',
+                    }}
                   >
-                    <div style={{ color: '#000', fontWeight: 600 }}>{p.mainText}</div>
-                    <div style={{ color: '#B7B7B7', fontSize: 10 }}>{p.secondaryText}</div>
+                    {option}
                   </button>
                 ))}
               </div>
-            )}
-          </div>
-        </div>
+            </div>
 
-        <div className="d-flex flex-column" style={{ width: 334, gap: 15 }}>
-          <div>
-            <div style={labelStyle}>Save As</div>
-            <div className="d-flex" style={{ gap: 5 }}>
-              {(['Home', 'Office', 'Other'] as SaveAs[]).map((option) => (
+            <div>
+              <div style={labelStyle}>House / Flat / Floor / Building No.</div>
+              <input value={houseNo} onChange={(e) => setHouseNo(e.target.value)} style={inputStyle} />
+            </div>
+
+            <div>
+              <div style={labelStyle}>Street / Road / Area Name</div>
+              <input value={street} onChange={(e) => { streetTyped.current = true; setStreet(e.target.value); }} style={inputStyle} />
+            </div>
+
+            <div>
+              <div style={labelStyle}>Location Autofill Box</div>
+              <div style={{ ...inputStyle, minHeight: 60, color: autofillText ? '#000' : '#B7B7B7' }}>
+                {autofillText || 'Search or drop the pin to fill this in'}
+              </div>
+            </div>
+
+            <div>
+              <div style={labelStyle}>Direction Note</div>
+              <textarea
+                value={directionNote}
+                onChange={(e) => setDirectionNote(e.target.value)}
+                rows={2}
+                style={{ ...inputStyle, resize: 'none' }}
+              />
+            </div>
+
+            <div className="d-flex" style={{ gap: 6, marginTop: 'auto' }}>
+              {onDelete && (
                 <button
-                  key={option}
                   type="button"
-                  onClick={() => setSaveAs(option)}
-                  style={{
-                    flex: 1,
-                    background: saveAs === option ? '#181818' : '#E5E5E5',
-                    color: saveAs === option ? '#FFF' : '#454545',
-                    border: 'none',
-                    borderRadius: 5,
-                    padding: '9px 0',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    letterSpacing: '-0.03em',
-                  }}
+                  onClick={onDelete}
+                  aria-label="Delete address"
+                  className="d-flex align-items-center justify-content-center"
+                  style={{ width: 50, height: 55, background: '#FFC3C3', border: 'none', borderRadius: 5, flexShrink: 0 }}
                 >
-                  {option}
+                  <svg width="16" height="20" viewBox="0 0 16 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1 5h14M6 1h4a1 1 0 0 1 1 1v3H5V2a1 1 0 0 1 1-1ZM3 5h10l-1 13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1L3 5Z"
+                      stroke="#FF0000" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div style={labelStyle}>House / Flat / Floor / Building No.</div>
-            <input value={houseNo} onChange={(e) => setHouseNo(e.target.value)} style={inputStyle} />
-          </div>
-
-          <div>
-            <div style={labelStyle}>Street / Road / Area Name</div>
-            <input value={street} onChange={(e) => { streetTyped.current = true; setStreet(e.target.value); }} style={inputStyle} />
-          </div>
-
-          <div>
-            <div style={labelStyle}>Location Autofill Box</div>
-            <div style={{ ...inputStyle, minHeight: 60, color: autofillText ? '#000' : '#B7B7B7' }}>
-              {autofillText || 'Search or drop the pin to fill this in'}
-            </div>
-          </div>
-
-          <div>
-            <div style={labelStyle}>Direction Note</div>
-            <textarea
-              value={directionNote}
-              onChange={(e) => setDirectionNote(e.target.value)}
-              rows={2}
-              style={{ ...inputStyle, resize: 'none' }}
-            />
-          </div>
-
-          <div className="d-flex" style={{ gap: 6 }}>
-            {onDelete && (
+              )}
               <button
                 type="button"
-                onClick={onDelete}
-                className="d-flex align-items-center justify-content-center"
-                style={{ width: 50, height: 55, background: '#FFC3C3', border: 'none', borderRadius: 5, flexShrink: 0 }}
+                onClick={submit}
+                disabled={!canSave || saving}
+                className="flex-grow-1"
+                style={{ height: 55, background: '#000000', color: '#FFFFFF', border: 'none', borderRadius: 5, fontSize: 16, fontWeight: 700, letterSpacing: '-0.03em', opacity: !canSave || saving ? 0.5 : 1 }}
               >
-                <svg width="16" height="20" viewBox="0 0 16 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M1 5h14M6 1h4a1 1 0 0 1 1 1v3H5V2a1 1 0 0 1 1-1ZM3 5h10l-1 13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1L3 5Z"
-                    stroke="#FF0000" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                {saving ? 'Saving…' : 'Save Address'}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={submit}
-              disabled={!canSave || saving}
-              className="flex-grow-1"
-              style={{ background: '#000000', color: '#FFFFFF', border: 'none', borderRadius: 5, fontSize: 16, fontWeight: 700, letterSpacing: '-0.03em', opacity: !canSave || saving ? 0.5 : 1 }}
-            >
-              {saving ? 'Saving…' : 'Save Address'}
-            </button>
+            </div>
           </div>
-
-          <button type="button" onClick={onCancel} style={{ background: 'none', border: 'none', color: '#B7B7B7', fontSize: 12, fontWeight: 600, alignSelf: 'flex-start' }}>
-            Cancel
-          </button>
         </div>
       </div>
     </div>

@@ -3,66 +3,53 @@
 import { useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { dmSans } from '../../tickets/fonts';
-import { formatDate, formatCurrency } from '../../providers/mapProvider';
+import { formatCurrency } from '../../providers/mapProvider';
 import RootSidebar from '@/components/RootSidebar';
-import type { NexusCustomerDetail, NexusCustomerAddress, CustomerAddressInput } from '@/lib/nexus/customers';
-import {
-  updateCustomerAction,
-  createAddressAction,
-  updateAddressAction,
-  archiveAddressAction,
-  restoreAddressAction,
-} from './actions';
+import type { NexusCustomerDetail, CustomerAddressInput } from '@/lib/nexus/customers';
+import { createAddressAction, updateAddressAction, archiveAddressAction, restoreAddressAction } from './actions';
 import AddressMapModal from './AddressMapModal';
+import AddressRow from './AddressRow';
+import BasicDetailsForm from './BasicDetailsForm';
+import ProfilePhoto from './ProfilePhoto';
+import { MailIcon, PhoneIcon } from './icons';
 import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
+
+// Layout follows the Figma "Customer" frame: one 718px column, centred beside the sidebar.
 
 type Tab = 'basic' | 'subscription' | 'wallet' | 'tickets';
 
-const inputStyle: CSSProperties = {
-  width: '100%',
+const headingStyle: CSSProperties = { fontSize: 22, fontWeight: 600, lineHeight: '29px', letterSpacing: '-0.03em', color: '#181818' };
+
+const mutedStyle: CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#8A8A8A' };
+
+const contactStyle: CSSProperties = {
   background: '#FFFFFF',
-  border: '1px solid #E5E5E5',
-  borderRadius: 6,
-  padding: '11px',
-  fontSize: 14,
+  borderRadius: 3,
+  padding: '6px 12px',
+  gap: 5,
+  fontSize: 10,
   fontWeight: 600,
+  lineHeight: '12px',
   letterSpacing: '-0.03em',
-  color: '#000000',
-  outline: 'none',
+  color: '#181818',
+  textDecoration: 'none',
 };
 
-const fieldLabelStyle: CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#454545', marginBottom: 4 };
-
-function initialsFor(firstName: string | null, lastName: string | null, fallback: string): string {
-  const first = firstName?.trim()?.[0] ?? '';
-  const last = lastName?.trim()?.[0] ?? '';
-  return (first + last).toUpperCase() || fallback.slice(-2);
-}
-
-function addressLines(address: NexusCustomerAddress): { short: string; full: string } {
-  const short = `${address.houseNo}, ${address.societyName}`;
-  // Map-picked addresses (serwise + watchtower) store the full resolved address
-  // in addressLineOne, already including city/state/pincode.
-  if (address.addressLineOne && address.city && address.addressLineOne.includes(address.city)) {
-    return { short, full: address.addressLineOne };
-  }
-  const full = [address.addressLineOne, address.addressLineTwo, address.area, address.city, address.state, address.pinCode]
-    .filter(Boolean)
-    .join(', ');
-  return { short, full };
-}
+/** "12 September 2025", in India time so server and browser render the same day. */
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 function TabButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       style={{
-        flex: 1,
         background: active ? '#FFFFFF' : 'transparent',
         border: 'none',
         borderRadius: 5,
-        padding: '8px 0',
+        padding: '6px 12px',
         fontSize: 10,
         fontWeight: 500,
         letterSpacing: '-0.03em',
@@ -78,39 +65,20 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('basic');
 
-  const [firstName, setFirstName] = useState(customer.firstName ?? '');
-  const [lastName, setLastName] = useState(customer.lastName ?? '');
-  const [phoneNo, setPhoneNo] = useState(customer.phoneNo);
-  const [email, setEmail] = useState(customer.email ?? '');
-  const [savingBasic, setSavingBasic] = useState(false);
-  const [basicError, setBasicError] = useState<string | null>(null);
-
+  const [showArchived, setShowArchived] = useState(false);
   const [addingAddress, setAddingAddress] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [savingAddress, setSavingAddress] = useState(false);
 
   const name = [customer.firstName, customer.lastName].filter(Boolean).join(' ') || customer.phoneNo;
-  const activeAddresses = customer.addresses.filter((a) => !a.isDeleted);
-  const archivedAddresses = customer.addresses.filter((a) => a.isDeleted);
-
-  async function saveBasicDetails() {
-    setSavingBasic(true);
-    setBasicError(null);
-    try {
-      await updateCustomerAction(customer.id, { firstName, lastName, phoneNo, email: email || undefined });
-      router.refresh();
-    } catch (err) {
-      setBasicError(err instanceof Error ? err.message : 'Failed to save');
-    } finally {
-      setSavingBasic(false);
-    }
-  }
+  const addresses = customer.addresses.filter((a) => a.isDeleted === showArchived);
 
   async function handleSaveNewAddress(input: CustomerAddressInput) {
     setSavingAddress(true);
     try {
       await createAddressAction(customer.id, input);
       setAddingAddress(false);
+      setShowArchived(false); // so the new address is in view
       router.refresh();
     } finally {
       setSavingAddress(false);
@@ -139,211 +107,123 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
   }
 
   return (
-    <div className={dmSans.className} style={{ minHeight: '100vh', minWidth: 'fit-content', background: '#F2F2F2', display: 'flex' }}>
+    <div className={dmSans.className} style={{ minHeight: '100vh', minWidth: 'fit-content', background: '#E5E5E5', display: 'flex' }}>
       <RootSidebar />
 
-      <main className="flex-grow-1" style={{ padding: '44px 40px', maxWidth: 800 }}>
-        <button
-          type="button"
-          onClick={() => router.push('/customers')}
-          style={{ background: 'none', border: 'none', color: '#B7B7B7', fontSize: 12, fontWeight: 600, marginBottom: 15, padding: 0 }}
-        >
-          ‹ Back to Customers
-        </button>
+      <main className="flex-grow-1" style={{ padding: '44px 40px' }}>
+        <div style={{ width: 718, margin: '0 auto' }}>
+          <button
+            type="button"
+            onClick={() => router.push('/customers')}
+            style={{ ...mutedStyle, background: 'none', border: 'none', marginBottom: 15, padding: 0 }}
+          >
+            ‹ Back to Customers
+          </button>
 
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <div className="d-flex align-items-center" style={{ gap: 15 }}>
-            {customer.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={customer.avatar} alt={name} style={{ width: 50, height: 50, borderRadius: '50%', objectFit: 'cover', border: '1px solid #000' }} />
-            ) : (
-              <span
-                className="d-flex align-items-center justify-content-center rounded-circle"
-                style={{ width: 50, height: 50, background: '#EFEFEF', border: '1px solid #000', fontSize: 16, fontWeight: 600, color: '#454545' }}
-              >
-                {initialsFor(customer.firstName, customer.lastName, customer.phoneNo)}
-              </span>
-            )}
+          <ProfilePhoto customerId={customer.id} name={name} avatar={customer.avatar} />
+
+          <div className="d-flex align-items-center justify-content-between" style={{ gap: 20, marginTop: 5 }}>
             <div>
-              <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.03em', color: '#181818' }}>{name}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#454545' }}>
-                Since: {formatDate(customer.createdAt)}
+              <div style={headingStyle}>{name}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, lineHeight: '16px', letterSpacing: '-0.03em', color: '#454545' }}>
+                Since : {longDate(customer.createdAt)}
               </div>
             </div>
-          </div>
 
-          <div className="d-flex" style={{ gap: 5 }}>
-            <a
-              href={`tel:${customer.phoneNo}`}
-              style={{ background: '#E5E5E5', borderRadius: 5, padding: '6px 14px', fontSize: 10, fontWeight: 600, color: '#181818', textDecoration: 'none' }}
-            >
-              Call Now
-            </a>
-            {customer.email && (
-              <a
-                href={`mailto:${customer.email}`}
-                style={{ background: '#E5E5E5', borderRadius: 5, padding: '6px 14px', fontSize: 10, fontWeight: 600, color: '#181818', textDecoration: 'none' }}
-              >
-                Send Mail
+            <div className="d-flex flex-shrink-0" style={{ gap: 3 }}>
+              <a href={`tel:${customer.phoneNo}`} className="d-flex align-items-center" style={contactStyle}>
+                <PhoneIcon /> Call Now
               </a>
-            )}
-            <NotificationEventsButton scope={{ userId: customer.id }} title={`Pushes sent to ${name}`} />
-          </div>
-        </div>
-
-        <div className="d-flex mb-4" style={{ background: '#D2D2D2', borderRadius: 5, padding: 2, gap: 2 }}>
-          <TabButton label="Basic Details" active={tab === 'basic'} onClick={() => setTab('basic')} />
-          <TabButton label="Subscription" active={tab === 'subscription'} onClick={() => setTab('subscription')} />
-          <TabButton label="Wallet" active={tab === 'wallet'} onClick={() => setTab('wallet')} />
-          <TabButton label="Tickets" active={tab === 'tickets'} onClick={() => setTab('tickets')} />
-        </div>
-
-        {tab === 'basic' && (
-          <>
-            <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.03em', color: '#181818', marginBottom: 15 }}>
-              Basic Details
-            </div>
-            <div className="row g-3 mb-4">
-              <div className="col-6">
-                <div style={fieldLabelStyle}>First Name</div>
-                <input value={firstName} onChange={(e) => setFirstName(e.target.value)} style={inputStyle} />
-              </div>
-              <div className="col-6">
-                <div style={fieldLabelStyle}>Last Name</div>
-                <input value={lastName} onChange={(e) => setLastName(e.target.value)} style={inputStyle} />
-              </div>
-              <div className="col-6">
-                <div style={fieldLabelStyle}>Phone No.</div>
-                <input value={phoneNo} onChange={(e) => setPhoneNo(e.target.value)} style={inputStyle} />
-              </div>
-              <div className="col-6">
-                <div style={fieldLabelStyle}>Mail ID (Optional)</div>
-                <input value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
-              </div>
-            </div>
-            {basicError && <div className="mb-2" style={{ color: '#E53935', fontSize: 12, fontWeight: 600 }}>{basicError}</div>}
-            <button
-              type="button"
-              onClick={saveBasicDetails}
-              disabled={savingBasic}
-              style={{ background: '#181818', color: '#FFF', border: 'none', borderRadius: 6, padding: '10px 20px', fontSize: 13, fontWeight: 600, marginBottom: 30 }}
-            >
-              {savingBasic ? 'Saving…' : 'Save'}
-            </button>
-
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <div className="d-flex align-items-end" style={{ gap: 15 }}>
-                <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.03em', color: '#181818' }}>Addresses</span>
-                <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#000' }}>
-                  {activeAddresses.length} Found
-                </span>
-              </div>
-              {!addingAddress && (
-                <button
-                  type="button"
-                  onClick={() => setAddingAddress(true)}
-                  style={{ background: '#181818', color: '#FFF', border: 'none', borderRadius: 5, padding: '5px 10px', fontSize: 10, fontWeight: 600 }}
-                >
-                  + Add New
-                </button>
+              {customer.email && (
+                <a href={`mailto:${customer.email}`} className="d-flex align-items-center" style={contactStyle}>
+                  <MailIcon /> Send Mail
+                </a>
               )}
+              <NotificationEventsButton scope={{ userId: customer.id }} title={`Pushes sent to ${name}`} style={contactStyle} />
             </div>
+          </div>
 
-            <div className="d-flex flex-column" style={{ gap: 12 }}>
-              {activeAddresses.map((address) => {
-                const { short, full } = addressLines(address);
-                return (
-                  <div key={address.id} className="d-flex align-items-start justify-content-between" style={{ gap: 15 }}>
-                    <div className="d-flex align-items-start" style={{ gap: 15 }}>
-                      <span
-                        className="d-flex align-items-center justify-content-center"
-                        style={{ width: 36, height: 36, background: '#454545', borderRadius: 5, flexShrink: 0 }}
-                      >
-                        <span style={{ width: 13, height: 13, background: '#FFF', borderRadius: 2 }} />
-                      </span>
-                      <div>
-                        <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.03em', color: '#000' }}>
-                          {address.title || 'Address'}
-                        </div>
-                        <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#000' }}>{short}</div>
-                        <div style={{ fontSize: 10.5, fontWeight: 500, letterSpacing: '-0.03em', color: '#B7B7B7', maxWidth: 400 }}>
-                          {full}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="d-flex" style={{ gap: 8, flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        onClick={() => setEditingAddressId(address.id)}
-                        style={{ background: '#F2F2F2', border: 'none', borderRadius: 3, padding: '5px 10px', fontSize: 8, fontWeight: 600 }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleArchive(address.id)}
-                        style={{ background: '#F2F2F2', border: 'none', borderRadius: 3, padding: '5px 10px', fontSize: 8, fontWeight: 600 }}
-                      >
-                        Archive
-                      </button>
-                    </div>
+          <div
+            className="d-flex justify-content-center"
+            style={{ background: '#D2D2D2', borderRadius: 5, padding: 2, gap: 4, margin: '10px 0 22px' }}
+          >
+            <TabButton label="Basic Details" active={tab === 'basic'} onClick={() => setTab('basic')} />
+            <TabButton label="Subscription" active={tab === 'subscription'} onClick={() => setTab('subscription')} />
+            <TabButton label="Wallet" active={tab === 'wallet'} onClick={() => setTab('wallet')} />
+            <TabButton label="Tickets" active={tab === 'tickets'} onClick={() => setTab('tickets')} />
+          </div>
+
+          {tab === 'basic' && (
+            <>
+              <div style={{ ...headingStyle, marginBottom: 15 }}>Basic Details</div>
+              <BasicDetailsForm customer={customer} />
+
+              <div className="d-flex justify-content-between align-items-center" style={{ margin: '30px 0 15px' }}>
+                <div className="d-flex align-items-baseline" style={{ gap: 15 }}>
+                  <span style={headingStyle}>Addresses</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#000' }}>{addresses.length} Found</span>
+                </div>
+                <div className="d-flex align-items-center" style={{ gap: 15 }}>
+                  <div className="d-flex" style={{ background: '#D2D2D2', borderRadius: 5, padding: 2, gap: 2 }}>
+                    <TabButton label="Active" active={!showArchived} onClick={() => setShowArchived(false)} />
+                    <TabButton label="Archive" active={showArchived} onClick={() => setShowArchived(true)} />
                   </div>
-                );
-              })}
-
-              {activeAddresses.length === 0 && (
-                <div style={{ fontSize: 12, fontWeight: 600, color: '#B7B7B7' }}>No active addresses.</div>
-              )}
-            </div>
-
-            {archivedAddresses.length > 0 && (
-              <div className="mt-4">
-                <div style={{ fontSize: 12, fontWeight: 600, color: '#B7B7B7', marginBottom: 8 }}>
-                  Archived ({archivedAddresses.length})
-                </div>
-                <div className="d-flex flex-column" style={{ gap: 8 }}>
-                  {archivedAddresses.map((address) => {
-                    const { short } = addressLines(address);
-                    return (
-                      <div key={address.id} className="d-flex align-items-center justify-content-between" style={{ opacity: 0.6 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: '#000' }}>
-                          {address.title || 'Address'} — {short}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRestore(address.id)}
-                          style={{ background: '#F2F2F2', border: 'none', borderRadius: 3, padding: '5px 10px', fontSize: 8, fontWeight: 600 }}
-                        >
-                          Restore
-                        </button>
-                      </div>
-                    );
-                  })}
+                  <button
+                    type="button"
+                    onClick={() => setAddingAddress(true)}
+                    style={{
+                      background: '#181818',
+                      color: '#FFF',
+                      border: 'none',
+                      borderRadius: 5,
+                      padding: '6px 12px',
+                      fontSize: 10,
+                      fontWeight: 600,
+                      letterSpacing: '-0.03em',
+                    }}
+                  >
+                    Add New
+                  </button>
                 </div>
               </div>
-            )}
-          </>
-        )}
 
-        {tab === 'subscription' && (
-          <div style={{ fontSize: 12, fontWeight: 600, color: '#B7B7B7' }}>Subscription details coming soon.</div>
-        )}
+              <div className="d-flex flex-column" style={{ gap: 16 }}>
+                {addresses.map((address) => (
+                  <AddressRow
+                    key={address.id}
+                    address={address}
+                    actions={
+                      showArchived
+                        ? [{ label: 'Restore', onSelect: () => handleRestore(address.id) }]
+                        : [
+                            { label: 'Edit', onSelect: () => setEditingAddressId(address.id) },
+                            // Soft delete: the address moves to the Archive list, where it can be restored
+                            { label: 'Delete', onSelect: () => handleArchive(address.id) },
+                          ]
+                    }
+                  />
+                ))}
+                {addresses.length === 0 && (
+                  <div style={mutedStyle}>{showArchived ? 'No archived addresses.' : 'No active addresses.'}</div>
+                )}
+              </div>
+            </>
+          )}
 
-        {tab === 'wallet' && (
-          <div>
-            <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.03em', color: '#181818', marginBottom: 10 }}>
-              Wallet Balance
+          {tab === 'subscription' && <div style={mutedStyle}>Subscription details coming soon.</div>}
+
+          {tab === 'wallet' && (
+            <div>
+              <div style={{ ...headingStyle, marginBottom: 10 }}>Wallet Balance</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: customer.walletBalance >= 0 ? '#0C8D6E' : '#E53935' }}>
+                {formatCurrency(customer.walletBalance)}
+              </div>
+              <div style={{ ...mutedStyle, marginTop: 8 }}>Transaction history coming soon.</div>
             </div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: customer.walletBalance >= 0 ? '#0C8D6E' : '#E53935' }}>
-              {formatCurrency(customer.walletBalance)}
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#B7B7B7', marginTop: 8 }}>Transaction history coming soon.</div>
-          </div>
-        )}
+          )}
 
-        {tab === 'tickets' && (
-          <div style={{ fontSize: 12, fontWeight: 600, color: '#B7B7B7' }}>This customer&apos;s tickets coming soon.</div>
-        )}
+          {tab === 'tickets' && <div style={mutedStyle}>This customer&apos;s tickets coming soon.</div>}
+        </div>
       </main>
 
       {addingAddress && (
