@@ -45,3 +45,10 @@ export async function listDevicesForCustomer(customerId: string, deviceKey: Devi
   const body = await res.json();
   return body.data.devices as NexusDeviceSummary[];
 }
+
+/** Every active device a customer owns, at one address, as ADMIN. */
+export async function listDevicesAtAddress(customerId: string, addressId: string): Promise<NexusDeviceSummary[]> {
+  const res = await nexusFetch(`/device/customer/${customerId}?addressId=${encodeURIComponent(addressId)}`);
+  const body = await res.json();
+  return body.data.devices as NexusDeviceSummary[];
+}

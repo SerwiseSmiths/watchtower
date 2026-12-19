@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { dmSans } from '../../tickets/fonts';
 import { formatCurrency } from '../../providers/mapProvider';
 import RootSidebar from '@/components/RootSidebar';
-import type { NexusCustomerDetail, CustomerAddressInput } from '@/lib/nexus/customers';
+import type { NexusCustomerDetail, CustomerAddressInput, NexusAddressTransfer, NexusCustomerAddress } from '@/lib/nexus/customers';
 import { createAddressAction, updateAddressAction, archiveAddressAction, restoreAddressAction } from './actions';
 import AddressMapModal from './AddressMapModal';
 import AddressRow from './AddressRow';
+import MoveAddressModal from './MoveAddressModal';
 import BasicDetailsForm from './BasicDetailsForm';
 import ProfilePhoto from './ProfilePhoto';
 import { MailIcon, PhoneIcon } from './icons';
@@ -17,6 +18,17 @@ import NotificationEventsButton from '@/components/notification-events/Notificat
 // Layout follows the Figma "Customer" frame: one 718px column, centred beside the sidebar.
 
 type Tab = 'basic' | 'subscription' | 'wallet' | 'tickets';
+
+type AddressView = 'active' | 'archived' | 'moves';
+
+const ARCHIVE_REASON_LABEL = { MOVED: 'Moved', ARCHIVED: 'Archived', DELETED: 'Deleted by customer' } as const;
+
+const shortAddress = (a: NexusCustomerAddress) =>
+  [a.title, a.houseNo, a.societyName].map((s) => s?.trim()).filter(Boolean).join(', ');
+
+/** "12 Sep 2025", India time. */
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 const headingStyle: CSSProperties = { fontSize: 22, fontWeight: 600, lineHeight: '29px', letterSpacing: '-0.03em', color: '#181818' };
 
@@ -61,11 +73,20 @@ function TabButton({ label, active, onClick }: { label: string; active: boolean;
   );
 }
 
-export default function CustomerDetailView({ customer }: { customer: NexusCustomerDetail }) {
+export default function CustomerDetailView({
+  customer,
+  transfers,
+}: {
+  customer: NexusCustomerDetail;
+  transfers: NexusAddressTransfer[];
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('basic');
 
-  const [showArchived, setShowArchived] = useState(false);
+  const [addressView, setAddressView] = useState<AddressView>('active');
+  const showArchived = addressView === 'archived';
+  const [movingAddressId, setMovingAddressId] = useState<string | null>(null);
+  const [addressError, setAddressError] = useState<string | null>(null);
   const [addingAddress, setAddingAddress] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [savingAddress, setSavingAddress] = useState(false);
@@ -78,7 +99,7 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
     try {
       await createAddressAction(customer.id, input);
       setAddingAddress(false);
-      setShowArchived(false); // so the new address is in view
+      setAddressView('active'); // so the new address is in view
       router.refresh();
     } finally {
       setSavingAddress(false);
@@ -96,15 +117,23 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
     }
   }
 
+  // Nexus refuses these for business reasons (e.g. a ticket still open at the
+  // address); its message is shown above the list.
   async function handleArchive(addressId: string) {
-    await archiveAddressAction(customer.id, addressId);
-    router.refresh();
+    setAddressError(null);
+    const res = await archiveAddressAction(customer.id, addressId);
+    if (!res.ok) setAddressError(res.error);
+    else router.refresh();
   }
 
   async function handleRestore(addressId: string) {
-    await restoreAddressAction(customer.id, addressId);
-    router.refresh();
+    setAddressError(null);
+    const res = await restoreAddressAction(customer.id, addressId);
+    if (!res.ok) setAddressError(res.error);
+    else router.refresh();
   }
+
+  const movingFrom = customer.addresses.find((a) => a.id === movingAddressId);
 
   return (
     <div className={dmSans.className} style={{ minHeight: '100vh', minWidth: 'fit-content', background: '#E5E5E5', display: 'flex' }}>
@@ -161,12 +190,13 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
               <div className="d-flex justify-content-between align-items-center" style={{ margin: '30px 0 15px' }}>
                 <div className="d-flex align-items-baseline" style={{ gap: 15 }}>
                   <span style={headingStyle}>Addresses</span>
-                  <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#000' }}>{addresses.length} Found</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#000' }}>{addressView === 'moves' ? transfers.length : addresses.length} Found</span>
                 </div>
                 <div className="d-flex align-items-center" style={{ gap: 15 }}>
                   <div className="d-flex" style={{ background: '#D2D2D2', borderRadius: 5, padding: 2, gap: 2 }}>
-                    <TabButton label="Active" active={!showArchived} onClick={() => setShowArchived(false)} />
-                    <TabButton label="Archive" active={showArchived} onClick={() => setShowArchived(true)} />
+                    <TabButton label="Active" active={addressView === 'active'} onClick={() => setAddressView('active')} />
+                    <TabButton label="Archive" active={addressView === 'archived'} onClick={() => setAddressView('archived')} />
+                    <TabButton label="Moves" active={addressView === 'moves'} onClick={() => setAddressView('moves')} />
                   </div>
                   <button
                     type="button"
@@ -187,26 +217,54 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
                 </div>
               </div>
 
-              <div className="d-flex flex-column" style={{ gap: 16 }}>
-                {addresses.map((address) => (
-                  <AddressRow
-                    key={address.id}
-                    address={address}
-                    actions={
-                      showArchived
-                        ? [{ label: 'Restore', onSelect: () => handleRestore(address.id) }]
-                        : [
-                            { label: 'Edit', onSelect: () => setEditingAddressId(address.id) },
-                            // Soft delete: the address moves to the Archive list, where it can be restored
-                            { label: 'Delete', onSelect: () => handleArchive(address.id) },
-                          ]
-                    }
-                  />
-                ))}
-                {addresses.length === 0 && (
-                  <div style={mutedStyle}>{showArchived ? 'No archived addresses.' : 'No active addresses.'}</div>
-                )}
-              </div>
+              {addressError && (
+                <div role="alert" style={{ fontSize: 12, fontWeight: 600, color: '#E53935', marginBottom: 12 }}>{addressError}</div>
+              )}
+
+              {addressView === 'moves' ? (
+                <div className="d-flex flex-column" style={{ gap: 12 }}>
+                  {transfers.map((t) => (
+                    <div key={t.id} style={{ fontSize: 12, letterSpacing: '-0.03em', color: '#000' }}>
+                      <div style={{ fontWeight: 600 }}>
+                        {shortAddress(t.fromAddress)} → {shortAddress(t.toAddress)}
+                      </div>
+                      <div style={mutedStyle}>
+                        {shortDate(t.createdAt)} · {t.deviceIds.length} {t.deviceIds.length === 1 ? 'device' : 'devices'} · by{' '}
+                        {t.actorRole === 'ADMIN' ? 'admin' : 'customer'}
+                        {t.note ? ` · ${t.note}` : ''}
+                      </div>
+                    </div>
+                  ))}
+                  {transfers.length === 0 && <div style={mutedStyle}>No moves yet.</div>}
+                </div>
+              ) : (
+                <div className="d-flex flex-column" style={{ gap: 16 }}>
+                  {addresses.map((address) => (
+                    <AddressRow
+                      key={address.id}
+                      address={address}
+                      badge={showArchived && address.archiveReason ? ARCHIVE_REASON_LABEL[address.archiveReason] : undefined}
+                      actions={
+                        showArchived
+                          ? [
+                              { label: 'Restore', onSelect: () => handleRestore(address.id) },
+                              // Devices can be left at an archived address; this moves them out.
+                              { label: 'Move devices', onSelect: () => setMovingAddressId(address.id) },
+                            ]
+                          : [
+                              { label: 'Edit', onSelect: () => setEditingAddressId(address.id) },
+                              { label: 'Move house', onSelect: () => setMovingAddressId(address.id) },
+                              // Soft delete: the address moves to the Archive list, where it can be restored
+                              { label: 'Archive', onSelect: () => handleArchive(address.id) },
+                            ]
+                      }
+                    />
+                  ))}
+                  {addresses.length === 0 && (
+                    <div style={mutedStyle}>{showArchived ? 'No archived addresses.' : 'No active addresses.'}</div>
+                  )}
+                </div>
+              )}
             </>
           )}
 
@@ -232,6 +290,21 @@ export default function CustomerDetailView({ customer }: { customer: NexusCustom
           saving={savingAddress}
           onSave={handleSaveNewAddress}
           onCancel={() => setAddingAddress(false)}
+        />
+      )}
+
+      {movingFrom && (
+        <MoveAddressModal
+          customerId={customer.id}
+          from={movingFrom}
+          targets={customer.addresses.filter((a) => !a.isDeleted && a.id !== movingFrom.id)}
+          onClose={() => setMovingAddressId(null)}
+          onMoved={() => {
+            setMovingAddressId(null);
+            setAddressError(null);
+            setAddressView('moves');
+            router.refresh();
+          }}
         />
       )}
 

@@ -23,9 +23,12 @@ function addressLines(address: NexusCustomerAddress): { short: string; full: str
 export default function AddressRow({
   address,
   actions,
+  badge,
 }: {
   address: NexusCustomerAddress;
   actions: { label: string; onSelect: () => void }[];
+  /** Small label beside the title, e.g. why an archived address was archived. */
+  badge?: string;
 }) {
   const { short, full } = addressLines(address);
   const title = address.title || 'Address';
@@ -53,7 +56,14 @@ export default function AddressRow({
       <div className="d-flex align-items-start" style={{ gap: 15, minWidth: 0 }}>
         <AddressIcon title={address.title} />
         <div style={{ maxWidth: 466, letterSpacing: '-0.03em' }}>
-          <div style={{ fontSize: 15, fontWeight: 700, lineHeight: '20px', color: '#000' }}>{title}</div>
+          <div className="d-flex align-items-center" style={{ gap: 8 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, lineHeight: '20px', color: '#000' }}>{title}</div>
+            {badge && (
+              <span style={{ fontSize: 9, fontWeight: 600, color: '#454545', background: '#D2D2D2', borderRadius: 3, padding: '2px 6px' }}>
+                {badge}
+              </span>
+            )}
+          </div>
           <div style={{ fontSize: 12, fontWeight: 600, lineHeight: '16px', color: '#000' }}>{short}</div>
           <div style={{ fontSize: 10.5, fontWeight: 500, lineHeight: '12px', color: '#8A8A8A', marginTop: 2 }}>{full}</div>
         </div>

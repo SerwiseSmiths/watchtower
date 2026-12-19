@@ -10,6 +10,8 @@ import {
   updateCustomerAddress,
   archiveCustomerAddress,
   restoreCustomerAddress,
+  moveCustomerAddress,
+  type MoveAddressInput,
   type NexusCustomerDetail,
   type NexusCustomerAddress,
   type UpdateCustomerInput,
@@ -17,6 +19,8 @@ import {
 } from '@/lib/nexus/customers';
 import { autocompleteAddress, fetchPlaceDetails, reverseGeocodeAddress, type AddressPrediction } from '@/lib/nexus/geocode';
 import { logAudit } from '@/lib/audit/log';
+import { errorMessage, type ActionResult } from '@/lib/action-result';
+import { listDevicesAtAddress, type NexusDeviceSummary } from '@/lib/nexus/devices';
 
 export async function searchAddressAction(query: string, near?: { lat: number; lng: number }): Promise<AddressPrediction[]> {
   await requireRootSession();
@@ -88,18 +92,71 @@ export async function updateAddressAction(
   return address;
 }
 
-export async function archiveAddressAction(customerId: string, addressId: string): Promise<void> {
+// Archive, restore and move return a result instead of throwing: nexus refuses them for
+// business reasons (a job still open at the address, …) and production Next.js would
+// hide a thrown message.
+
+export async function archiveAddressAction(customerId: string, addressId: string): Promise<ActionResult> {
   await requireRootSession();
-  await archiveCustomerAddress(customerId, addressId);
+  try {
+    await archiveCustomerAddress(customerId, addressId);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
   revalidatePath(`/customers/${customerId}`);
   updateTag(`customer:${customerId}`);
-  await logAudit({ module: 'customer-address', action: 'UPDATE', entityId: addressId, changes: { isDeleted: { old: false, new: true } } });
+  await logAudit({
+    module: 'customer-address',
+    action: 'UPDATE',
+    entityId: addressId,
+    changes: { isDeleted: { old: false, new: true }, archiveReason: { old: null, new: 'ARCHIVED' } },
+  });
+  return { ok: true, data: null };
 }
 
-export async function restoreAddressAction(customerId: string, addressId: string): Promise<void> {
+export async function restoreAddressAction(customerId: string, addressId: string): Promise<ActionResult> {
   await requireRootSession();
-  await restoreCustomerAddress(customerId, addressId);
+  try {
+    await restoreCustomerAddress(customerId, addressId);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
   revalidatePath(`/customers/${customerId}`);
   updateTag(`customer:${customerId}`);
   await logAudit({ module: 'customer-address', action: 'UPDATE', entityId: addressId, changes: { isDeleted: { old: true, new: false } } });
+  return { ok: true, data: null };
+}
+
+/** The customer's devices at one address — the choices in the move dialog. */
+export async function devicesAtAddressAction(customerId: string, addressId: string): Promise<ActionResult<NexusDeviceSummary[]>> {
+  await requireRootSession();
+  try {
+    return { ok: true, data: await listDevicesAtAddress(customerId, addressId) };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+export async function moveAddressAction(customerId: string, fromAddressId: string, input: MoveAddressInput): Promise<ActionResult> {
+  await requireRootSession();
+  try {
+    await moveCustomerAddress(customerId, fromAddressId, input);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+  revalidatePath(`/customers/${customerId}`);
+  updateTag(`customer:${customerId}`);
+  await logAudit({
+    module: 'customer-address',
+    action: 'UPDATE',
+    entityId: fromAddressId,
+    entityLabel: 'Move house',
+    changes: {
+      devicesMovedTo: { old: fromAddressId, new: input.toAddressId },
+      deviceIds: { old: null, new: input.deviceIds ?? 'all at this address' },
+      archiveOld: { old: null, new: input.archiveOld ?? true },
+      ...(input.note && { note: { old: null, new: input.note } }),
+    },
+  });
+  return { ok: true, data: null };
 }
