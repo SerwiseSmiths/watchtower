@@ -10,6 +10,7 @@ import { listProviders, type NexusProvider } from '@/lib/nexus/providers';
 import { fetchAllCustomers, fetchCustomer, type NexusCustomerListItem, type NexusCustomerDetail } from '@/lib/nexus/customers';
 import { listParts, getPart, type NexusServicePart } from '@/lib/nexus/parts';
 import { logAudit } from '@/lib/audit/log';
+import { NexusError } from '@/lib/nexus/client';
 import { fetchWhatsAppStatus, startWhatsAppPairing, logoutWhatsApp, type WhatsAppStatus } from '@/lib/nexus/whatsapp';
 
 export async function bypassEntrance(complaintId: string) {
@@ -277,9 +278,28 @@ export async function recordCashPaymentAction(
   return { ok: true, data: null };
 }
 
-export async function reopenTicketAction(complaintId: string): Promise<NexusComplaint> {
+/** Reopen result. When the ticket's address has since been archived (the customer moved),
+ *  nexus refuses with ADDRESS_ARCHIVED and the customer's active addresses come back as
+ *  `addresses`, so the admin can pick where the new visit goes and retry with `addressId`. */
+export type ReopenResult =
+  | { ok: true; data: null }
+  | { ok: false; error: string; addresses?: { id: string; label: string }[] };
+
+export async function reopenTicketAction(complaintId: string, customerId: string, addressId?: string): Promise<ReopenResult> {
   await requireRootSession();
-  const complaint = await reopenComplaint(complaintId);
+  let complaint: NexusComplaint;
+  try {
+    complaint = await reopenComplaint(complaintId, addressId);
+  } catch (err) {
+    const error = errorMessage(err);
+    const archived = err instanceof NexusError && (err.data as { code?: string } | null)?.code === 'ADDRESS_ARCHIVED';
+    if (!archived) return { ok: false, error };
+    const customer = await fetchCustomer(customerId).catch(() => null);
+    const addresses = (customer?.addresses ?? [])
+      .filter((a) => !a.isDeleted)
+      .map((a) => ({ id: a.id, label: [a.title, a.houseNo, a.societyName].map((s) => s?.trim()).filter(Boolean).join(', ') }));
+    return { ok: false, error, addresses };
+  }
   revalidatePath('/tickets');
   updateTag('complaints');
   await logAudit({
@@ -289,5 +309,5 @@ export async function reopenTicketAction(complaintId: string): Promise<NexusComp
     entityLabel: complaint.title,
     after: { ...complaint, reopenedFromComplaintId: complaintId },
   });
-  return complaint;
+  return { ok: true, data: null };
 }

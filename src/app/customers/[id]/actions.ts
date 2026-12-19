@@ -20,7 +20,11 @@ import {
 import { autocompleteAddress, fetchPlaceDetails, reverseGeocodeAddress, type AddressPrediction } from '@/lib/nexus/geocode';
 import { logAudit } from '@/lib/audit/log';
 import { errorMessage, type ActionResult } from '@/lib/action-result';
-import { listDevicesAtAddress, type NexusDeviceSummary } from '@/lib/nexus/devices';
+import {
+  listAllDevicesForCustomer,
+  setDeviceAddressForCustomer,
+  type NexusDeviceSummary,
+} from '@/lib/nexus/devices';
 
 export async function searchAddressAction(query: string, near?: { lat: number; lng: number }): Promise<AddressPrediction[]> {
   await requireRootSession();
@@ -127,14 +131,43 @@ export async function restoreAddressAction(customerId: string, addressId: string
   return { ok: true, data: null };
 }
 
-/** The customer's devices at one address — the choices in the move dialog. */
-export async function devicesAtAddressAction(customerId: string, addressId: string): Promise<ActionResult<NexusDeviceSummary[]>> {
+/** The choices in the move dialog: devices at the address, and devices with no address
+ *  (which can be placed at the new home in the same move). */
+export async function devicesAtAddressAction(
+  customerId: string,
+  addressId: string,
+): Promise<ActionResult<{ here: NexusDeviceSummary[]; unassigned: NexusDeviceSummary[] }>> {
   await requireRootSession();
   try {
-    return { ok: true, data: await listDevicesAtAddress(customerId, addressId) };
+    const all = await listAllDevicesForCustomer(customerId);
+    return {
+      ok: true,
+      data: {
+        here: all.filter((d) => d.address?.id === addressId),
+        unassigned: all.filter((d) => !d.address),
+      },
+    };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
   }
+}
+
+export async function setDeviceAddressAction(customerId: string, deviceId: string, addressId: string): Promise<ActionResult> {
+  await requireRootSession();
+  try {
+    await setDeviceAddressForCustomer(customerId, deviceId, addressId);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+  revalidatePath(`/customers/${customerId}`);
+  updateTag(`customer:${customerId}`);
+  await logAudit({
+    module: 'customer-device',
+    action: 'UPDATE',
+    entityId: deviceId,
+    changes: { addressId: { old: null, new: addressId } },
+  });
+  return { ok: true, data: null };
 }
 
 export async function moveAddressAction(customerId: string, fromAddressId: string, input: MoveAddressInput): Promise<ActionResult> {

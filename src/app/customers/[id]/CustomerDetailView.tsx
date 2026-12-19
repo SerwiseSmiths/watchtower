@@ -10,6 +10,8 @@ import { createAddressAction, updateAddressAction, archiveAddressAction, restore
 import AddressMapModal from './AddressMapModal';
 import AddressRow from './AddressRow';
 import MoveAddressModal from './MoveAddressModal';
+import UnassignedDevices from './UnassignedDevices';
+import type { NexusDeviceSummary } from '@/lib/nexus/devices';
 import BasicDetailsForm from './BasicDetailsForm';
 import ProfilePhoto from './ProfilePhoto';
 import { MailIcon, PhoneIcon } from './icons';
@@ -76,9 +78,12 @@ function TabButton({ label, active, onClick }: { label: string; active: boolean;
 export default function CustomerDetailView({
   customer,
   transfers,
+  unassignedDevices,
 }: {
   customer: NexusCustomerDetail;
   transfers: NexusAddressTransfer[];
+  /** Devices saved without an address. */
+  unassignedDevices: NexusDeviceSummary[];
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('basic');
@@ -264,6 +269,14 @@ export default function CustomerDetailView({
                     <div style={mutedStyle}>{showArchived ? 'No archived addresses.' : 'No active addresses.'}</div>
                   )}
                 </div>
+              )}
+
+              {addressView === 'active' && (
+                <UnassignedDevices
+                  customerId={customer.id}
+                  devices={unassignedDevices}
+                  addresses={customer.addresses.filter((a) => !a.isDeleted)}
+                />
               )}
             </>
           )}

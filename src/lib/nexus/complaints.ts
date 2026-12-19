@@ -147,11 +147,11 @@ export async function setComplaintStage(complaintId: string, stage: ComplaintSta
 
 /** Reopens a completed or cancelled complaint as ADMIN, on the customer's behalf — creates a
  *  fresh complaint (parentId pointing to the original) owned by the same customer. */
-export async function reopenComplaint(complaintId: string): Promise<NexusComplaint> {
+export async function reopenComplaint(complaintId: string, addressId?: string): Promise<NexusComplaint> {
   const res = await nexusFetch(`/complaint/${complaintId}/reopen`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
+    body: JSON.stringify(addressId ? { addressId } : {}),
   });
   const body = await res.json();
   return body.data.complaint as NexusComplaint;

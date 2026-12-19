@@ -78,6 +78,66 @@
     "errorText": {
       "type": "string"
     },
+    "savedTabLabel": {
+      "type": "string"
+    },
+    "previousTabLabel": {
+      "type": "string"
+    },
+    "previousEmptyText": {
+      "type": "string"
+    },
+    "removeConfirmText": {
+      "type": "string"
+    },
+    "archiveLabel": {
+      "type": "string"
+    },
+    "restoreLabel": {
+      "type": "string"
+    },
+    "moveLabel": {
+      "type": "string"
+    },
+    "moveAppliancesLabel": {
+      "type": "string"
+    },
+    "movedBadge": {
+      "type": "string"
+    },
+    "archivedBadge": {
+      "type": "string"
+    },
+    "moveTitle": {
+      "type": "string"
+    },
+    "moveFromText": {
+      "type": "string"
+    },
+    "moveToLabel": {
+      "type": "string"
+    },
+    "moveDevicesLabel": {
+      "type": "string"
+    },
+    "moveNoDevicesText": {
+      "type": "string"
+    },
+    "moveUnassignedText": {
+      "type": "string"
+    },
+    "moveArchiveOldLabel": {
+      "type": "string"
+    },
+    "moveNoTargetText": {
+      "type": "string"
+    },
+    "moveNothingText": {
+      "type": "string"
+    },
+    "moveSubmitLabel": {
+      "type": "string"
+    },
     "sheetBackground": {
       "type": "customField",
       "customField": "plugin::color-picker.color",

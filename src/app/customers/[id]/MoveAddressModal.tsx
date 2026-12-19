@@ -12,7 +12,7 @@ const addressLabel = (a: NexusCustomerAddress) =>
   [a.title, a.houseNo, a.societyName].map((s) => s?.trim()).filter(Boolean).join(', ');
 
 /** "air_conditioner" + { company: "Daikin" } → "Air Conditioner · Daikin" */
-const deviceLabel = (d: NexusDeviceSummary) => {
+export const deviceLabel = (d: NexusDeviceSummary) => {
   const name = d.deviceKey.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   const company = typeof d.metadata?.company === 'string' ? d.metadata.company : '';
   return company ? `${name} · ${company}` : name;
@@ -40,6 +40,8 @@ export default function MoveAddressModal({
 }) {
   const [toAddressId, setToAddressId] = useState(targets[0]?.id ?? '');
   const [devices, setDevices] = useState<NexusDeviceSummary[] | null>(null);
+  // Devices with no address yet: offered, unticked, so they can be placed at the new home too.
+  const [unassigned, setUnassigned] = useState<NexusDeviceSummary[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // An already-archived address can't be archived again; only its devices move.
   const [archiveOld, setArchiveOld] = useState(!from.isDeleted);
@@ -56,8 +58,9 @@ export default function MoveAddressModal({
         setDevices([]);
         return;
       }
-      setDevices(res.data);
-      setSelected(new Set(res.data.map((d) => d.id)));
+      setDevices(res.data.here);
+      setUnassigned(res.data.unassigned);
+      setSelected(new Set(res.data.here.map((d) => d.id)));
     });
     return () => {
       cancelled = true;
@@ -156,6 +159,17 @@ export default function MoveAddressModal({
                   {deviceLabel(d)}
                 </label>
               ))}
+              {unassigned.length > 0 && (
+                <>
+                  <div style={{ ...mutedStyle, marginTop: 10, marginBottom: 2 }}>Devices with no address — tick to place them at the new address</div>
+                  {unassigned.map((d) => (
+                    <label key={d.id} className="d-flex align-items-center" style={{ gap: 8, fontSize: 12, padding: '4px 0', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={selected.has(d.id)} onChange={() => toggle(d.id)} />
+                      {deviceLabel(d)}
+                    </label>
+                  ))}
+                </>
+              )}
             </div>
 
             {!from.isDeleted && (

@@ -14,11 +14,22 @@ const btnStyle: CSSProperties = {
   color: '#FFFFFF',
 };
 
-export default function TicketLifecycleActions({ complaintId, isClosed }: { complaintId: string; isClosed: boolean }) {
+export default function TicketLifecycleActions({
+  complaintId,
+  customerId,
+  isClosed,
+}: {
+  complaintId: string;
+  customerId: string;
+  isClosed: boolean;
+}) {
   const [isPending, startTransition] = useTransition();
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Set when the ticket's address was archived (customer moved): pick where the new visit goes.
+  const [addressChoices, setAddressChoices] = useState<{ id: string; label: string }[] | null>(null);
+  const [addressId, setAddressId] = useState('');
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,11 +53,20 @@ export default function TicketLifecycleActions({ complaintId, isClosed }: { comp
     });
   }
 
-  function reopen() {
+  function reopen(atAddressId?: string) {
     setError(null);
     startTransition(async () => {
       try {
-        await reopenTicketAction(complaintId);
+        const res = await reopenTicketAction(complaintId, customerId, atAddressId);
+        if (res.ok) {
+          setAddressChoices(null);
+          return;
+        }
+        setError(res.error);
+        if (res.addresses) {
+          setAddressChoices(res.addresses);
+          setAddressId(res.addresses[0]?.id ?? '');
+        }
       } catch {
         setError('Failed to reopen — please try again.');
       }
@@ -56,7 +76,7 @@ export default function TicketLifecycleActions({ complaintId, isClosed }: { comp
   return (
     <div ref={ref} className="d-flex flex-column" style={{ gap: 6, position: 'relative' }}>
       {isClosed ? (
-        <button type="button" disabled={isPending} onClick={reopen} style={{ ...btnStyle, background: '#0D67CE' }}>
+        <button type="button" disabled={isPending} onClick={() => reopen()} style={{ ...btnStyle, background: '#0D67CE' }}>
           {isPending ? 'Reopening…' : 'Reopen Ticket'}
         </button>
       ) : (
@@ -99,6 +119,35 @@ export default function TicketLifecycleActions({ complaintId, isClosed }: { comp
       )}
 
       {error && <div style={{ fontSize: 10, color: '#FF5E5E', fontWeight: 600 }}>{error}</div>}
+
+      {isClosed && addressChoices && (
+        addressChoices.length === 0 ? (
+          <div style={{ fontSize: 10, color: '#8A8A8A', fontWeight: 600 }}>
+            The customer has no active address. Add one on their customer page, then reopen.
+          </div>
+        ) : (
+          <div className="d-flex flex-column" style={{ gap: 6 }}>
+            <select
+              value={addressId}
+              onChange={(e) => setAddressId(e.target.value)}
+              aria-label="Address for the reopened visit"
+              style={{ background: '#EFEFEF', border: '1px solid #E5E5E5', borderRadius: 6, padding: '6px 8px', fontSize: 11 }}
+            >
+              {addressChoices.map((a) => (
+                <option key={a.id} value={a.id}>{a.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={isPending || !addressId}
+              onClick={() => reopen(addressId)}
+              style={{ ...btnStyle, background: '#181818' }}
+            >
+              {isPending ? 'Reopening…' : 'Reopen at this address'}
+            </button>
+          </div>
+        )
+      )}
     </div>
   );
 }
