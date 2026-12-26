@@ -28,7 +28,7 @@ Entry point: `src/app/page.tsx` (route `/`) — reads `watchtower_root_session`,
 `requestOtpAction` (`src/app/root/actions.ts:24-31`) → `requestOtp(phoneNumber)` (`src/lib/auth/otp.ts:19-42`):
 - Normalizes the phone (`src/lib/auth/operators.ts:3-6`), looks up an **active** `watchtower_root_operators` row by phone — no match → `'This number is not authorized for Watchtower access'` (`otp.ts:22`), deliberately non-enumerating.
 - Generates a 6-digit code via `Math.random()` (`otp.ts:24`) — **not a CSPRNG** (see §7.2), bcrypt-hashes it (cost 10), upserts into `watchtower_otp_codes`, 10-minute TTL (`OTP_TTL_MINUTES`, `otp.ts:6`), resets `attempts: 0`.
-- **Test-phone bypass** (`otp.ts:10-14`): `1234567890`, `9112345678`, `7016301968` → fixed OTP `123456`, no SMS sent — explicitly "kept in sync with nexus/src/services/auth.service.ts TEST_PHONES" per the code comment. This is a **separate, duplicated list**, not a shared import from nexus — if nexus's list ever changes, this one has to be updated by hand.
+- **Test-phone bypass** (`TEST_PHONES` in `otp.ts`): these operator numbers use the fixed OTP `123456`, no SMS sent. This list covers watchtower's own login only. The Static OTPs page (`/static-otps`) manages nexus's list for the apps and website and does **not** change this one, so an operator can't use that page to sign in as another operator.
 - Otherwise sends via `sendOtpSms` (`src/lib/auth/hanuotp.ts:9-36`) — a second, independent HanuOTP integration, "ported from nexus's hanuotp.service.ts, same provider/account" (comment at `hanuotp.ts:8`). Not a shared call into nexus — a completely separate HTTP call from watchtower's own server.
 
 ### 2.2 Step 2 — OTP verification

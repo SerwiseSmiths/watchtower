@@ -6,7 +6,8 @@ import { findActiveOperatorByPhone, normalizePhoneNumber } from './operators';
 const OTP_TTL_MINUTES = 10;
 const OTP_MAX_ATTEMPTS = 5;
 
-/** Kept in sync with nexus/src/services/auth.service.ts TEST_PHONES — same test numbers, no real SMS. */
+/** Fixed OTP, no SMS — watchtower operator login only. The apps' and website's numbers are
+ *  managed on /static-otps (nexus's StaticOtp table), which deliberately doesn't affect this list. */
 const TEST_PHONES: Record<string, string> = {
   '1234567890': '123456',
   '9112345678': '123456',
