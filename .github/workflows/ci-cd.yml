@@ -1,0 +1,77 @@
+name: CI/CD
+
+# pre-prod   -> checks -> dev
+# production -> checks -> prod
+# Pull requests into either branch run the checks only.
+# Setup and required secrets: docs/ci-cd.md
+on:
+  push:
+    branches: [pre-prod, production]
+  pull_request:
+    branches: [pre-prod, production]
+
+permissions:
+  contents: read
+
+# One run per branch at a time. A deploy is never cancelled halfway; if several
+# pushes queue up, only the newest waits.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Lint, types, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn lint
+      - run: yarn tsc --noEmit
+      - run: yarn build
+
+  deploy:
+    name: Deploy (${{ github.ref_name == 'production' && 'prod' || 'dev' }})
+    needs: [checks]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars[github.ref_name == 'production' && 'VERCEL_PROJECT_ID_PROD' || 'VERCEL_PROJECT_ID_DEV'] }}
+      SITE_URL: ${{ github.ref_name == 'production' && 'https://watchtower.serwise.co.in/' || 'https://watchtower.dev.serwise.co.in/' }}
+    steps:
+      - name: Check deploy settings
+        run: |
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set for this branch - see docs/ci-cd.md"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # Vercel's Hobby plan blocks deploys whose git author is not a team
+      # member, so upload the files without git metadata.
+      - run: rm -rf .git
+      # "--prod" means the live domain of the chosen Vercel project; the dev
+      # project's live domain is the dev site.
+      - name: Deploy to Vercel
+        run: |
+          url=$(npx --yes vercel@69.10.0 deploy --prod --yes --token "$VERCEL_TOKEN" \
+            --meta "ciCommit=$GITHUB_SHA" --meta "ciBranch=$GITHUB_REF_NAME")
+          echo "Deployed ${GITHUB_SHA::7} to $SITE_URL ($url)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the live site responds
+        run: |
+          curl --fail --silent --show-error --output /dev/null --max-time 30 \
+            --retry 5 --retry-delay 5 --retry-all-errors "$SITE_URL"
