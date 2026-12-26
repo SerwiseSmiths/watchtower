@@ -32,10 +32,13 @@ function Avatar({ initials, photo }: { initials: string; photo: string | null })
 export default function ProvidersView({
   providers,
   signupRequests,
+  canDelete,
 }: {
   providers: ProviderRow[];
   /** "Join Serwise" requests from the website; null if nexus couldn't be reached */
   signupRequests: NexusProviderSignup[] | null;
+  /** Whether providers can be deleted here (off in production). */
+  canDelete: boolean;
 }) {
   const labelStyle: CSSProperties = { fontSize: 10, fontWeight: 600, letterSpacing: '-0.03em', color: '#B7B7B7' };
   const cellStyle: CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em', color: '#000000' };
@@ -229,7 +232,13 @@ export default function ProvidersView({
         )}
       </main>
 
-      <ProviderDrawer open={drawerOpen} providerId={editingId} prefill={prefill} onClose={() => setDrawerOpen(false)} />
+      <ProviderDrawer
+        open={drawerOpen}
+        providerId={editingId}
+        prefill={prefill}
+        canDelete={canDelete}
+        onClose={() => setDrawerOpen(false)}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { revalidatePath, updateTag } from 'next/cache';
 import {
   createProvider,
   updateProvider,
+  deleteProvider,
   fetchProvider,
   approveProviderBankAccount,
   fetchProviderDuty,
@@ -21,6 +22,7 @@ import { autocompleteAddress, fetchPlaceDetails, type AddressPrediction } from '
 import { fetchProviderWalletHistory, payoutProviderWallet, type NexusWalletHistory } from '@/lib/nexus/wallet';
 import { logAudit } from '@/lib/audit/log';
 import { errorMessage, type ActionResult } from '@/lib/action-result';
+import { ACCOUNT_DELETION_DISABLED, isAccountDeletionEnabled } from '@/lib/account-deletion';
 import { updateProviderSignup, type NexusProviderSignup, type ProviderSignupStatus } from '@/lib/nexus/providerSignups';
 
 function providerLabel(p: { firstName: string | null; lastName: string | null; phoneNo: string }): string {
@@ -91,6 +93,28 @@ export async function updateProviderAction(
     entityLabel: providerLabel(provider),
     before: before ? { ...before } : undefined,
     after: { ...provider },
+  });
+  return { ok: true, data: null };
+}
+
+export async function deleteProviderAction(id: string): Promise<ActionResult> {
+  await requireRootSession();
+  if (!isAccountDeletionEnabled()) return { ok: false, error: ACCOUNT_DELETION_DISABLED };
+  const before = await fetchProvider(id).catch(() => null);
+  try {
+    await deleteProvider(id);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+  revalidatePath('/providers');
+  updateTag('providers');
+  updateTag(`provider:${id}`);
+  await logAudit({
+    module: 'provider',
+    action: 'DELETE',
+    entityId: id,
+    entityLabel: before ? providerLabel(before) : null,
+    before: before ? { ...before } : undefined,
   });
   return { ok: true, data: null };
 }

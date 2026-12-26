@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { ROOT_SESSION_COOKIE_NAME, verifyRootSession } from '@/lib/auth/root-session';
 import { fetchCustomer, fetchCustomerAddressTransfers } from '@/lib/nexus/customers';
 import { listAllDevicesForCustomer } from '@/lib/nexus/devices';
+import { isAccountDeletionEnabled } from '@/lib/account-deletion';
 import CustomerDetailView from './CustomerDetailView';
 
 export default async function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,6 +22,11 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   ]);
 
   return (
-    <CustomerDetailView customer={customer} transfers={transfers} unassignedDevices={devices.filter((d) => !d.address)} />
+    <CustomerDetailView
+      customer={customer}
+      transfers={transfers}
+      unassignedDevices={devices.filter((d) => !d.address)}
+      canDelete={isAccountDeletionEnabled()}
+    />
   );
 }

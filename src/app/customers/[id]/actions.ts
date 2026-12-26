@@ -2,10 +2,12 @@
 
 import { requireRootSession } from '@/lib/auth/require-root-session';
 
+import { redirect } from 'next/navigation';
 import { revalidatePath, updateTag } from 'next/cache';
 import {
   fetchCustomer,
   updateCustomer,
+  deleteCustomer,
   createCustomerAddress,
   updateCustomerAddress,
   archiveCustomerAddress,
@@ -20,6 +22,7 @@ import {
 import { autocompleteAddress, fetchPlaceDetails, reverseGeocodeAddress, type AddressPrediction } from '@/lib/nexus/geocode';
 import { logAudit } from '@/lib/audit/log';
 import { errorMessage, type ActionResult } from '@/lib/action-result';
+import { ACCOUNT_DELETION_DISABLED, isAccountDeletionEnabled } from '@/lib/account-deletion';
 import {
   listAllDevicesForCustomer,
   setDeviceAddressForCustomer,
@@ -57,6 +60,29 @@ export async function updateCustomerAction(id: string, input: UpdateCustomerInpu
     after: { ...customer },
   });
   return customer;
+}
+
+/** Goes back to the list on success — the customer's own page no longer exists. */
+export async function deleteCustomerAction(id: string): Promise<ActionResult> {
+  await requireRootSession();
+  if (!isAccountDeletionEnabled()) return { ok: false, error: ACCOUNT_DELETION_DISABLED };
+  const before = await fetchCustomer(id).catch(() => null);
+  try {
+    await deleteCustomer(id);
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+  await logAudit({
+    module: 'customer',
+    action: 'DELETE',
+    entityId: id,
+    entityLabel: before ? [before.firstName, before.lastName].filter(Boolean).join(' ') || before.phoneNo : null,
+    before: before ? { ...before } : undefined,
+  });
+  revalidatePath('/customers');
+  updateTag('customers');
+  updateTag(`customer:${id}`);
+  redirect('/customers');
 }
 
 export async function createAddressAction(customerId: string, input: CustomerAddressInput): Promise<NexusCustomerAddress> {

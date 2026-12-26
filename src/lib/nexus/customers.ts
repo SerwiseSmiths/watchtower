@@ -124,6 +124,11 @@ export async function updateCustomer(id: string, input: UpdateCustomerInput): Pr
   return body.data.customer as NexusCustomerDetail;
 }
 
+/** Soft delete; frees the phone number. Throws nexus's reason when refused (open ticket, …). */
+export async function deleteCustomer(id: string): Promise<void> {
+  await nexusFetch(`/user/customers/${id}`, { method: 'DELETE' });
+}
+
 export interface CustomerAddressInput {
   title?: string;
   houseNo: string;

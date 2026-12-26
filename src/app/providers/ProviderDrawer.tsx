@@ -10,14 +10,17 @@ import {
   fetchProviderDetailAction,
   fetchProviderTiersAction,
   approveProviderBankAccountAction,
+  deleteProviderAction,
   lookupPhoneAction,
 } from './actions';
+import { formatCurrency } from './mapProvider';
 import { CloseIcon } from '../tickets/icons';
 import { SkillIcon, SKILL_LABELS, SKILL_ORDER } from './skillIcons';
 import AddressFields from './AddressFields';
 import PhoneAccountNotice from './PhoneAccountNotice';
 import DutySection from './DutySection';
 import ProviderLedgerDrawer from './ProviderLedgerDrawer';
+import DeleteAccountButton from '@/components/DeleteAccountButton';
 import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
 
 const inputStyle: CSSProperties = {
@@ -114,12 +117,15 @@ export default function ProviderDrawer({
   open,
   providerId,
   prefill,
+  canDelete,
   onClose,
 }: {
   open: boolean;
   providerId: string | null;
   /** Only used when creating (providerId is null). */
   prefill?: ProviderPrefill | null;
+  /** Off in production. */
+  canDelete: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -668,6 +674,21 @@ export default function ProviderDrawer({
             >
               {saving ? 'Saving…' : converting ? 'Convert & Save' : 'Save & Continue'}
             </button>
+
+            {canDelete && providerId && (
+              <div className="mt-3">
+                <DeleteAccountButton
+                  kind="provider"
+                  name={providerName}
+                  walletBalance={form.walletBalance !== 0 ? formatCurrency(form.walletBalance) : undefined}
+                  onDelete={() => deleteProviderAction(providerId)}
+                  onDeleted={() => {
+                    router.refresh();
+                    onClose();
+                  }}
+                />
+              </div>
+            )}
           </>
         )}
       </div>

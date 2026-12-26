@@ -160,6 +160,12 @@ export async function updateProvider(id: string, input: Partial<ProviderInput> &
   return body.data.provider as NexusProviderDetail;
 }
 
+/** Soft delete; frees the phone number and re-offers their unanswered jobs. Throws nexus's
+ *  reason when refused (accepted job still open, unpaid payout request). */
+export async function deleteProvider(id: string): Promise<void> {
+  await nexusFetch(`/user/providers/${id}`, { method: 'DELETE' });
+}
+
 export async function approveProviderBankAccount(id: string): Promise<NexusProviderBankAccount> {
   const res = await nexusFetch(`/user/providers/${id}/bank-account/approve`, { method: 'PATCH' });
   const body = await res.json();

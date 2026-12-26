@@ -4,6 +4,7 @@ import { ROOT_SESSION_COOKIE_NAME, verifyRootSession } from '@/lib/auth/root-ses
 import { fetchAllProviders } from '@/lib/nexus/providers';
 import { listProviderSignups } from '@/lib/nexus/providerSignups';
 import { mapProviderToRow } from './mapProvider';
+import { isAccountDeletionEnabled } from '@/lib/account-deletion';
 import ProvidersView from './ProvidersView';
 
 export default async function ProvidersPage() {
@@ -20,5 +21,5 @@ export default async function ProvidersPage() {
   ]);
   const rows = providers.map(mapProviderToRow);
 
-  return <ProvidersView providers={rows} signupRequests={signupRequests} />;
+  return <ProvidersView providers={rows} signupRequests={signupRequests} canDelete={isAccountDeletionEnabled()} />;
 }

@@ -6,7 +6,7 @@ import { dmSans } from '../../tickets/fonts';
 import { formatCurrency } from '../../providers/mapProvider';
 import RootSidebar from '@/components/RootSidebar';
 import type { NexusCustomerDetail, CustomerAddressInput, NexusAddressTransfer, NexusCustomerAddress } from '@/lib/nexus/customers';
-import { createAddressAction, updateAddressAction, archiveAddressAction, restoreAddressAction } from './actions';
+import { createAddressAction, updateAddressAction, archiveAddressAction, restoreAddressAction, deleteCustomerAction } from './actions';
 import AddressMapModal from './AddressMapModal';
 import AddressRow from './AddressRow';
 import MoveAddressModal from './MoveAddressModal';
@@ -15,6 +15,7 @@ import type { NexusDeviceSummary } from '@/lib/nexus/devices';
 import BasicDetailsForm from './BasicDetailsForm';
 import ProfilePhoto from './ProfilePhoto';
 import { MailIcon, PhoneIcon } from './icons';
+import DeleteAccountButton from '@/components/DeleteAccountButton';
 import NotificationEventsButton from '@/components/notification-events/NotificationEventsButton';
 
 // Layout follows the Figma "Customer" frame: one 718px column, centred beside the sidebar.
@@ -79,11 +80,14 @@ export default function CustomerDetailView({
   customer,
   transfers,
   unassignedDevices,
+  canDelete,
 }: {
   customer: NexusCustomerDetail;
   transfers: NexusAddressTransfer[];
   /** Devices saved without an address. */
   unassignedDevices: NexusDeviceSummary[];
+  /** Off in production. */
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('basic');
@@ -277,6 +281,17 @@ export default function CustomerDetailView({
                   devices={unassignedDevices}
                   addresses={customer.addresses.filter((a) => !a.isDeleted)}
                 />
+              )}
+
+              {canDelete && (
+                <div style={{ marginTop: 40 }}>
+                  <DeleteAccountButton
+                    kind="customer"
+                    name={name}
+                    walletBalance={customer.walletBalance !== 0 ? formatCurrency(customer.walletBalance) : undefined}
+                    onDelete={() => deleteCustomerAction(customer.id)}
+                  />
+                </div>
               )}
             </>
           )}
