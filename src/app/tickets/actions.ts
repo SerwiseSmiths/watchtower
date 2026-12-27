@@ -247,7 +247,7 @@ export async function completeWorkAction(complaintId: string): Promise<ActionRes
   return { ok: true, data: null };
 }
 
-/** Full-quote cash payment, received by the office (COMPANY) or by the provider on-site (PROVIDER).
+/** Cash payment for what's still due, received by the office (COMPANY) or by the provider on-site (PROVIDER).
  *  Returns a result (not a throw) so the UI can show nexus's actual reason — e.g. the customer
  *  already paid the provider's UPI QR. */
 export async function recordCashPaymentAction(
@@ -258,7 +258,7 @@ export async function recordCashPaymentAction(
 ): Promise<ActionResult> {
   await requireRootSession();
   try {
-    await recordCashPayment(complaintId, collectedBy, note);
+    await recordCashPayment(complaintId, collectedBy, amount, note);
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
   }
