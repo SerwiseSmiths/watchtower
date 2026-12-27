@@ -28,7 +28,8 @@ const smallButtonStyle: CSSProperties = { border: 'none', borderRadius: 5, paddi
 const EMPTY_FORM = { phoneNo: '', otp: '', label: '' };
 const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
 
-export default function StaticOtpsView({ rows }: { rows: NexusStaticOtp[] }) {
+/** `rows` is null when the list couldn't be loaded, so that never reads as "no static OTPs". */
+export default function StaticOtpsView({ rows }: { rows: NexusStaticOtp[] | null }) {
   const router = useRouter();
   /** null = form closed, 'new' = adding, otherwise the id being edited. */
   const [editing, setEditing] = useState<string | null>(null);
@@ -99,7 +100,8 @@ export default function StaticOtpsView({ rows }: { rows: NexusStaticOtp[] }) {
           <button
             type="button"
             onClick={() => openForm()}
-            style={{ background: '#181818', color: '#FFFFFF', borderRadius: 5, padding: '10px 16px', fontSize: 12, fontWeight: 500, letterSpacing: '-0.03em', border: 'none' }}
+            disabled={rows === null}
+            style={{ opacity: rows === null ? 0.6 : 1, background: '#181818', color: '#FFFFFF', borderRadius: 5, padding: '10px 16px', fontSize: 12, fontWeight: 500, letterSpacing: '-0.03em', border: 'none' }}
           >
             + Add Number
           </button>
@@ -182,13 +184,22 @@ export default function StaticOtpsView({ rows }: { rows: NexusStaticOtp[] }) {
             <div style={{ width: 260, ...labelStyle }}>Actions</div>
           </div>
 
-          {rows.length === 0 && (
+          {rows === null && (
+            <div className="d-flex align-items-center justify-content-center" role="alert" style={{ height: 80, gap: 12, ...errorStyle }}>
+              Couldn&apos;t load static OTPs.
+              <button type="button" onClick={() => router.refresh()} style={{ ...smallButtonStyle, background: '#181818' }}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {rows?.length === 0 && (
             <div className="d-flex align-items-center justify-content-center" style={{ height: 80, ...labelStyle }}>
               No static OTPs. Every number gets a real SMS code.
             </div>
           )}
 
-          {rows.map((row, i) => (
+          {rows?.map((row, i) => (
             <div
               key={row.id}
               className="d-flex align-items-center"
