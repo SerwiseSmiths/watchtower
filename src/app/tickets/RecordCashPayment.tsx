@@ -4,7 +4,7 @@ import { useState, useTransition, type CSSProperties } from 'react';
 import type { CashCollectedBy } from '@/lib/nexus/complaints';
 import { recordCashPaymentAction } from './actions';
 
-// Records a full-quote cash payment while the ticket is in PAYMENT. The admin picks who
+// Records a cash payment for what is still due while the ticket is in PAYMENT. The admin picks who
 // received the cash:
 //  - Office (COMPANY): the customer paid us directly. The customer's ledger gets a CASH entry
 //    (wallet balance untouched); the provider is credited their labour only.
@@ -34,12 +34,12 @@ export default function RecordCashPayment({
   complaintId,
   customerName,
   providerName,
-  totalAmount,
+  amountDue,
 }: {
   complaintId: string;
   customerName: string;
   providerName: string | null;
-  totalAmount: number;
+  amountDue: number;
 }) {
   const [open, setOpen] = useState(false);
   const [collectedBy, setCollectedBy] = useState<CashCollectedBy>('COMPANY');
@@ -58,7 +58,7 @@ export default function RecordCashPayment({
   function confirm() {
     setError(null);
     startTransition(async () => {
-      const result = await recordCashPaymentAction(complaintId, totalAmount, collectedBy, note.trim() || undefined);
+      const result = await recordCashPaymentAction(complaintId, amountDue, collectedBy, note.trim() || undefined);
       if (result.ok) {
         setOpen(false);
         setCollectedBy('COMPANY');
@@ -77,7 +77,7 @@ export default function RecordCashPayment({
         className="w-100"
         style={{ background: '#2ABA65', color: '#FFFFFF', border: 'none', borderRadius: 6, padding: '10px', fontSize: 12, fontWeight: 600, letterSpacing: '-0.03em' }}
       >
-        Record Cash Payment · {formatCurrency(totalAmount)}
+        Record Cash Payment · {formatCurrency(amountDue)}
       </button>
 
       {open && (
@@ -105,7 +105,7 @@ export default function RecordCashPayment({
               </div>
               <div className="d-flex justify-content-between align-items-center">
                 <span style={{ fontSize: 13, fontWeight: 700, color: '#000000' }}>Cash received</span>
-                <span style={{ fontSize: 16, fontWeight: 700, color: '#000000' }}>{formatCurrency(totalAmount)}</span>
+                <span style={{ fontSize: 16, fontWeight: 700, color: '#000000' }}>{formatCurrency(amountDue)}</span>
               </div>
 
               <div>
@@ -146,13 +146,13 @@ export default function RecordCashPayment({
               <div style={{ fontSize: 11, color: '#6B6B6B', background: '#FAFAFA', border: '1px solid #F0F0F0', borderRadius: 6, padding: '8px 10px' }}>
                 {collectedBy === 'COMPANY' ? (
                   <>
-                    The customer paid the full amount to us directly. The ticket will be closed and the customer&apos;s
+                    The customer paid this amount to us directly. The ticket will be closed and the customer&apos;s
                     ledger will show a cash payment. Their wallet balance is not used. The provider is credited their
                     labour.
                   </>
                 ) : (
                   <>
-                    {providerName ?? 'The provider'} collected the full amount on-site but didn&apos;t mark it in the app.
+                    {providerName ?? 'The provider'} collected this amount on-site but didn&apos;t mark it in the app.
                     The ticket will be closed, the same as the provider pressing Cash Collect. Their labour is credited,
                     and the rest is recorded as owed to the company.
                   </>
@@ -176,7 +176,7 @@ export default function RecordCashPayment({
                   Cancel
                 </button>
                 <button type="button" disabled={isPending} onClick={confirm} style={{ ...btnStyle, background: '#2ABA65', color: '#FFFFFF' }}>
-                  {isPending ? 'Recording…' : `Confirm ${formatCurrency(totalAmount)} cash`}
+                  {isPending ? 'Recording…' : `Confirm ${formatCurrency(amountDue)} cash`}
                 </button>
               </div>
             </div>

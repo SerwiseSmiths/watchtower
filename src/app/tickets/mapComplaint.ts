@@ -75,6 +75,9 @@ export interface Ticket {
   requestedDevices: TicketRequestedDevice[];
   devices: TicketDevice[];
   quote: TicketQuote | null;
+  /** Rupees already paid from the customer's wallet / still to be collected. */
+  walletPaid: number;
+  amountDue: number;
   logs: TicketLogEntry[];
   startDateRaw: string;
   updatedAtRaw: string;
@@ -140,6 +143,8 @@ export function describeLogEvent(log: TicketLogEntry): string {
       return 'Waiting in the pool — no free provider on duty nearby';
     case 'ASSIGNMENT_ROUND_STARTED':
       return 'Daily pool release — providers who declined earlier can be offered it again';
+    case 'WALLET_PAYMENT_RECEIVED':
+      return 'Customer paid from their wallet';
     case 'WHATSAPP_NUDGE_SENT':
       return 'Customer nudged on WhatsApp';
     default:
@@ -229,6 +234,7 @@ function resolveStatus(complaint: NexusComplaint): TicketStatus {
 }
 
 export function mapComplaintToTicket(complaint: NexusComplaint): Ticket {
+  const walletPaid = complaint.walletPaidAmount ?? 0;
   const isClosed = complaint.stage === 'COMPLETED' || complaint.stage === 'REJECTED';
 
   return {
@@ -269,6 +275,8 @@ export function mapComplaintToTicket(complaint: NexusComplaint): Ticket {
           : {},
     })),
     quote: buildQuote(complaint.quote),
+    walletPaid,
+    amountDue: Math.round(((complaint.quote?.totalAmount ?? 0) - walletPaid) * 100) / 100,
     logs: complaint.logs.map((log) => ({
       id: log.id,
       event: log.event,

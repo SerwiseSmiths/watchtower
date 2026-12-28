@@ -101,6 +101,8 @@ export interface NexusComplaint {
   requestedDevices: NexusRequestedDevice[] | null;
   devices: NexusComplaintDeviceLink[];
   quote: NexusQuote | null;
+  /** Rupees of the quote the customer already paid from their wallet. */
+  walletPaidAmount?: number;
   logs: NexusComplaintLog[];
 }
 
@@ -180,12 +182,18 @@ export type CashCollectedBy = 'COMPANY' | 'PROVIDER';
  *  - COMPANY: customer paid us directly, e.g. at the office. Audit-only CASH entry on the customer's
  *    ledger (wallet balance untouched); provider credited their labour only.
  *  - PROVIDER: provider collected on-site but didn't mark it in radix. Identical to the provider's
- *    own Cash Collect: labour credit, then a debit of the full amount they're holding. */
-export async function recordCashPayment(complaintId: string, collectedBy: CashCollectedBy, note?: string): Promise<NexusComplaint> {
+ *    own Cash Collect: labour credit, then a debit of the full amount they're holding.
+ *  `amount` is what the admin was shown; nexus refuses it if the amount still due has changed. */
+export async function recordCashPayment(
+  complaintId: string,
+  collectedBy: CashCollectedBy,
+  amount: number,
+  note?: string,
+): Promise<NexusComplaint> {
   const res = await nexusFetch(`/complaint/${complaintId}/record-cash`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ collectedBy, ...(note && { note }) }),
+    body: JSON.stringify({ collectedBy, amount, ...(note && { note }) }),
   });
   const body = await res.json();
   return body.data.complaint as NexusComplaint;

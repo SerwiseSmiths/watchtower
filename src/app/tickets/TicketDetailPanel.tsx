@@ -460,7 +460,10 @@ export default function TicketDetailPanel({
                   : { label: 'Pending', color: '#B7B7B7' };
             return (
               <div className="d-flex flex-column" style={{ gap: 2, borderBottom: '2px solid #E5E5E5', paddingBottom: 15 }}>
-                <StatRow label="Total Paid" value={content.stage === 'COMPLETED' ? formatCurrency(quote.totalAmount) : '—'} />
+                <StatRow label="Total Paid" value={content.stage === 'COMPLETED' ? formatCurrency(quote.totalAmount) : content.walletPaid > 0 ? formatCurrency(content.walletPaid) : '—'} />
+                {content.stage === 'PAYMENT' && content.walletPaid > 0 && (
+                  <StatRow label="Remaining" value={formatCurrency(content.amountDue)} valueColor="#D64045" />
+                )}
                 <StatRow label="Approval/Rejection Rate" value={rate.label} valueColor={rate.color} />
                 {tab !== 'activity' && (
                   <>
@@ -576,14 +579,14 @@ export default function TicketDetailPanel({
             </div>
           )}
 
-          {content.stage === 'PAYMENT' && content.quote && content.quote.totalAmount > 0 && (
+          {content.stage === 'PAYMENT' && content.amountDue > 0 && (
             <div style={{ paddingTop: 15, flexShrink: 0 }}>
               <RecordCashPayment
                 key={content.complaintId}
                 complaintId={content.complaintId}
                 customerName={content.name}
                 providerName={content.assignTo}
-                totalAmount={content.quote.totalAmount}
+                amountDue={content.amountDue}
               />
             </div>
           )}
