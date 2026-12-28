@@ -66,8 +66,9 @@ export default function DeleteAccountButton({
           >
             <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em', color: '#181818', marginBottom: 8 }}>Delete {name}?</div>
             <div style={{ fontSize: 12, color: '#454545', marginBottom: 14 }}>
-              They will disappear from Watchtower and can&apos;t be restored from here. Past tickets are kept, and their phone number
-              can be used for a new account.
+              This permanently erases their name, phone, email, photo and addresses{kind === 'provider' && ', bank details and location'}.
+              Nobody can restore it. Past tickets and payments are kept without these details, and their phone number can be used
+              for a new account.
             </div>
             {walletBalance && (
               <div style={{ fontSize: 12, fontWeight: 600, color: '#E53935', marginBottom: 14 }}>
