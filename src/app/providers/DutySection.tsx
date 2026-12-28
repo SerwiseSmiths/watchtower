@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { fetchProviderDutyAction } from './actions';
+import NextLink from 'next/link';
 import DutyToggle from './DutyToggle';
 import type { DutyActor, NexusProviderDuty } from '@/lib/nexus/providers';
 
@@ -102,6 +103,14 @@ export default function DutySection({
               </div>
             </div>
           </div>
+
+          <NextLink
+            href={`/provider-map?provider=${provider.id}`}
+            className="d-inline-block mb-2"
+            style={{ ...textStyle, color: '#266BFF', textDecoration: 'none' }}
+          >
+            View on map
+          </NextLink>
 
           <div style={labelStyle} className="mb-1">Recent duty (last 30 days)</div>
           {duty.sessions.length === 0 ? (

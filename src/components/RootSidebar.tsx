@@ -23,6 +23,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: '/tickets', label: 'Tickets' },
   { href: '/providers', label: 'Providers' },
+  { href: '/provider-map', label: 'Provider Map' },
   { href: '/provider-tiers', label: 'Provider Tiers' },
   { href: '/device-type-groups', label: 'Device Type Groups' },
   { href: '/customers', label: 'Customers' },
